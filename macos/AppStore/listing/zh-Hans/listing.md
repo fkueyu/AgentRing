@@ -4,8 +4,8 @@
 
 | 字段 | 填写内容 |
 |---|---|
-| 名称 | AgentRing |
-| 副标题 | AI agent 状态灯环 |
+| 名称 | AgentRing：AI 状态灯环 |
+| 副标题 | 菜单栏里的 AI agent 状态灯 |
 | Bundle ID | ink.ainx.AgentRing |
 | SKU | agentring-macos-001 |
 | 主语言 | 简体中文 |
@@ -19,7 +19,7 @@
 | 营销 URL | https://ainx.ink/agentring/ |
 | 隐私 URL | https://ainx.ink/agentring/privacy/ |
 
-如果 App Store Connect 里 **AgentRing** 已被占用，可用备选名 **AgentRing：AI 状态灯环**，副标题和截图保持不变。
+App Store 的 Name 按完整字符串查重。如果 **AgentRing：AI 状态灯环** 也被占用，改用 **AgentHalo：AI 状态灯环**，Bundle ID、副标题和截图保持不变。
 
 ## 促销文本
 

@@ -1,1 +1,1 @@
-AgentRing
+AgentRing: AI Status Ring

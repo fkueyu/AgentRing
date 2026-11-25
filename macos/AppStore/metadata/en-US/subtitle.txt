@@ -1,1 +1,1 @@
-AI agent status ring
+Menu-bar control for AI agents

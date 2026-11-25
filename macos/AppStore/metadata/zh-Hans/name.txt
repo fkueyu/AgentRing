@@ -1,1 +1,1 @@
-AgentRing
+AgentRing：AI 状态灯环

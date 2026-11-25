@@ -4,8 +4,8 @@
 
 | Field | Value |
 |---|---|
-| Name | AgentRing |
-| Subtitle | AI agent status ring |
+| Name | AgentRing: AI Status Ring |
+| Subtitle | Menu-bar control for AI agents |
 | Bundle ID | ink.ainx.AgentRing |
 | SKU | agentring-macos-001 |
 | Primary language | English (U.S.) |
@@ -19,7 +19,7 @@
 | Marketing URL | https://ainx.ink/agentring/ |
 | Privacy URL | https://ainx.ink/agentring/privacy/ |
 
-If **AgentRing** is already taken in App Store Connect, use a fallback name such as **AgentRing: AI Status Ring** and keep the same subtitle and screenshots.
+App Store names are unique as a complete string. If **AgentRing: AI Status Ring** is also taken, use **AgentHalo: AI Status Ring** as the fallback and keep the bundle ID, subtitle and screenshots unchanged.
 
 ## Promotional Text
 
