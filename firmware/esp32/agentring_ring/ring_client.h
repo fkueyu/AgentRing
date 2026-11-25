@@ -8,3 +8,4 @@ void ringReset();
 void ringStopMdns();
 void ringEnsureMdns();
 void ringPoll(uint32_t now);
+bool ringHasFreshFrame(uint32_t now);

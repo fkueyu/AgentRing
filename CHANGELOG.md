@@ -33,6 +33,9 @@ A self-contained App Store build with OTA firmware updates and a native demo.
   firmware** fetches the official manifest, verifies the app image SHA-256,
   configures the ESP32-C3 ROM loader's SPI flash, writes 1 KB blocks at
   `0x10000` and hard-resets the ring. Verified on a connected ESP32-C3.
+- Ring startup/connection feedback: two fast boot laps, a two-dot Wi-Fi search
+  animation, and an amber breathing link-loss indication that turns all LEDs off
+  after 30 seconds while the ring keeps reconnecting in the background.
 - Wi-Fi OTA for App Store builds: firmware switched to `min_spiffs` dual 1.5 MB
   app partitions, a token-protected LAN HTTP endpoint streams the image into the
   inactive partition, and the App verifies SHA-256 before upload. Verified

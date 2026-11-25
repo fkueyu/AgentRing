@@ -39,3 +39,6 @@
 #define FRAME_INTERVAL_MS 33   // ~30 fps（圆环扫动更顺滑）
 #define STREAM_READ_TIMEOUT_MS 2000
 #define OFFLINE_AFTER_FAILURES 5
+// Link-loss indication: amber breathing for 30 s, then all LEDs off.
+#define APP_LINK_FRESH_MS 1500
+#define APP_DISCONNECT_LED_MS 30000

@@ -77,3 +77,104 @@ void showStatus(uint32_t now, bool portal) {
     showOffline(now);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Startup / connectivity animations.
+
+void ledsOff() {
+  static const uint8_t black[LED_COUNT * 3] = {};
+  ledsShow(black);
+}
+
+// Two fast turns (48 LEDs of travel) with a soft comet tail.
+void showBootAnimation() {
+  static uint8_t rgb[LED_COUNT * 3];
+  const uint32_t duration = 1500;
+  uint32_t start = millis();
+  const float tail = 6.0f;
+  while (true) {
+    uint32_t elapsed = millis() - start;
+    if (elapsed >= duration) break;
+    float progress = (float)elapsed / (float)duration;
+    float head = progress * 2.0f * LED_COUNT;  // two laps
+    float fade = progress > 0.86f ? (1.0f - progress) / 0.14f : 1.0f;
+    for (int i = 0; i < LED_COUNT; i++) {
+      float delta = i - fmodf(head, (float)LED_COUNT);
+      if (delta > LED_COUNT / 2.0f) delta -= LED_COUNT;
+      if (delta < -LED_COUNT / 2.0f) delta += LED_COUNT;
+      float glow = expf(-(delta * delta) / (2.0f * 0.7f * 0.7f));
+      float trail = 0.0f;
+      if (delta < 0) {
+        float x = 1.0f + delta / tail;
+        if (x > 0) trail = x * x * (3.0f - 2.0f * x);
+      }
+      float level = fmaxf(glow, trail * 0.72f) * fade;
+      float white = glow;
+      rgb[i * 3 + 0] = (uint8_t)((22 + 125 * white) * level);
+      rgb[i * 3 + 1] = (uint8_t)((95 + 135 * white) * level);
+      rgb[i * 3 + 2] = (uint8_t)((235 + 20 * white) * level);
+    }
+    ledsShow(rgb);
+    delay(16);
+  }
+  ledsOff();
+}
+
+// Two opposing cyan dots slowly patrol while the station associates.
+void showWifiConnecting(uint32_t now) {
+  static uint8_t rgb[LED_COUNT * 3];
+  float head = fmodf(now / 1000.0f * 0.75f, 1.0f) * LED_COUNT;
+  const float tail = 4.5f;
+  for (int i = 0; i < LED_COUNT; i++) {
+    float level = 0.0f;
+    for (int side = 0; side < 2; side++) {
+      float h = fmodf(head + side * (LED_COUNT / 2.0f), (float)LED_COUNT);
+      float delta = i - h;
+      if (delta > LED_COUNT / 2.0f) delta -= LED_COUNT;
+      if (delta < -LED_COUNT / 2.0f) delta += LED_COUNT;
+      float glow = expf(-(delta * delta) / (2.0f * 0.55f * 0.55f));
+      float trail = 0.0f;
+      if (delta < 0) {
+        float x = 1.0f + delta / tail;
+        if (x > 0) trail = x * x * (3.0f - 2.0f * x);
+      }
+      level = fmaxf(level, fmaxf(glow, trail * 0.6f));
+    }
+    float brightness = 0.10f + 0.72f * level;
+    rgb[i * 3 + 0] = (uint8_t)(24 * brightness);
+    rgb[i * 3 + 1] = (uint8_t)(150 * brightness);
+    rgb[i * 3 + 2] = (uint8_t)(255 * brightness);
+  }
+  ledsShow(rgb);
+}
+
+// A short green confirmation before the app link takes over.
+void showWifiConnected() {
+  static uint8_t rgb[LED_COUNT * 3];
+  const uint32_t duration = 620;
+  uint32_t start = millis();
+  while (millis() - start < duration) {
+    float p = (millis() - start) / (float)duration;
+    float level = 0.08f + 0.5f * (0.5f + 0.5f * sinf(p * 2.0f * PI * 2.0f));
+    for (int i = 0; i < LED_COUNT; i++) {
+      rgb[i * 3 + 0] = (uint8_t)(40 * level);
+      rgb[i * 3 + 1] = (uint8_t)(220 * level);
+      rgb[i * 3 + 2] = (uint8_t)(110 * level);
+    }
+    ledsShow(rgb);
+    delay(20);
+  }
+}
+
+// App link lost: slow amber breathing, used for 30 s and then turned off.
+void showLinkLost(uint32_t now) {
+  static uint8_t rgb[LED_COUNT * 3];
+  float phase = (now % 2500) / 2500.0f;
+  float level = 0.035f + 0.16f * (0.5f + 0.5f * sinf(phase * 2.0f * PI));
+  for (int i = 0; i < LED_COUNT; i++) {
+    rgb[i * 3 + 0] = (uint8_t)(255 * level);
+    rgb[i * 3 + 1] = (uint8_t)(170 * level);
+    rgb[i * 3 + 2] = (uint8_t)(40 * level);
+  }
+  ledsShow(rgb);
+}

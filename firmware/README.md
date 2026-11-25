@@ -17,6 +17,8 @@
 - Onboard LED: GPIO3 (not driven)
 - Frame format: 72 bytes RGB from the service's TCP frame stream (port 7802)
 - Wi-Fi: NVS credentials + SoftAP/captive-portal provisioning; serial fallback
+- LED feedback: two fast startup laps, two-dot Wi-Fi search, amber breathing for
+  30 s after the app link is lost, then all LEDs off until it reconnects
 
 See [docs/hardware.md](../docs/hardware.md) for wiring, power, build and flash
 instructions.

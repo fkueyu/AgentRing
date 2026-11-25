@@ -40,6 +40,9 @@ static bool s_portal = false;
 static bool s_webConfigured = false;
 static uint32_t s_lastPortalFrame = 0;
 static uint32_t s_lastStaRetry = 0;
+static uint32_t s_appLostAt = 0;
+static uint32_t s_lastLinkDraw = 0;
+static bool s_linkOff = false;
 
 // MARK: - Wi-Fi 配置（NVS）
 
@@ -97,8 +100,13 @@ static bool connectWifi(bool keepAp = false) {
   uint32_t start = millis();
   uint32_t lastDot = 0;
   while (WiFi.status() != WL_CONNECTED && millis() - start < WIFI_CONNECT_TIMEOUT_MS) {
-    // Keep the ring breathing while the 15s connect attempt blocks loop().
-    showStatus(millis(), s_portal);
+    // Two cyan dots patrol while the STA associates; the portal keeps its
+    // purple identity when a retry runs in the background.
+    if (s_portal) {
+      showStatus(millis(), true);
+    } else {
+      showWifiConnecting(millis());
+    }
     if (millis() - lastDot >= 200) {
       Serial.print('.');
       lastDot = millis();
@@ -109,6 +117,7 @@ static bool connectWifi(bool keepAp = false) {
   Serial.printf("\nWi-Fi %s ip=%s\n", ok ? "ok" : "failed", WiFi.localIP().toString().c_str());
   if (ok) {
     s_reconnectFailures = 0;
+    if (!keepAp) showWifiConnected();
     ringEnsureMdns();
     otaBegin();
   }
@@ -335,6 +344,7 @@ void setup() {
   Serial.begin(115200);
   delay(200);
   ledsBegin();
+  showBootAnimation();
 
   Serial.println("\nAgentRing ring firmware");
   Serial.printf("LED: GPIO%d x%d, frame %dms\n", LED_GPIO, LED_COUNT, FRAME_INTERVAL_MS);
@@ -373,6 +383,8 @@ void loop() {
   if (WiFi.status() != WL_CONNECTED) {
     ringReset();
     ringStopMdns();
+    s_appLostAt = 0;
+    s_linkOff = false;
     if (!s_ssid.length()) {
       startPortal();
     } else if (!connectWifi()) {
@@ -386,5 +398,26 @@ void loop() {
   }
 
   otaPoll();
-  if (!otaBusy()) ringPoll(now);
+  if (otaBusy()) return;
+
+  ringPoll(now);
+  if (ringHasFreshFrame(now)) {
+    s_appLostAt = 0;
+    s_lastLinkDraw = 0;
+    s_linkOff = false;
+    return;
+  }
+
+  if (s_appLostAt == 0) s_appLostAt = now;
+  uint32_t lostFor = now - s_appLostAt;
+  if (lostFor < APP_DISCONNECT_LED_MS) {
+    if (now - s_lastLinkDraw >= FRAME_INTERVAL_MS) {
+      s_lastLinkDraw = now;
+      showLinkLost(now);
+    }
+  } else if (!s_linkOff) {
+    // Stay dark after the 30 s warning, but keep trying to reconnect.
+    s_linkOff = true;
+    ledsOff();
+  }
 }

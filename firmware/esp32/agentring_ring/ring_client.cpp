@@ -20,6 +20,8 @@ static int s_failures = 0;
 static int s_resolveErrors = 0;
 static int s_fetchErrors = 0;
 static uint32_t s_lastShownAt = 0;
+static uint32_t s_lastFrameAt = 0;
+static uint32_t s_nextResolveAt = 0;
 
 static void ensureMdns() {
   if (!s_mdns && WiFi.status() == WL_CONNECTED) {
@@ -31,6 +33,10 @@ static void ensureMdns() {
 // MARK: - 网络
 
 // 有静态地址就用静态地址；否则问 mDNS 要 _agentring._tcp，并选同一子网的 IPv4。
+bool ringHasFreshFrame(uint32_t now) {
+  return s_lastFrameAt != 0 && now - s_lastFrameAt <= APP_LINK_FRESH_MS;
+}
+
 static bool resolve() {
   if (strlen(AGENTRING_HOST) > 0) {
     s_host = AGENTRING_HOST;
@@ -132,6 +138,8 @@ void ringReset() {
   s_resolved = false;
   s_failures = 0;
   s_lastShownAt = 0;
+  s_lastFrameAt = 0;
+  s_nextResolveAt = 0;
   s_stream.stop();
 }
 
@@ -150,11 +158,9 @@ void ringPoll(uint32_t now) {
   ensureMdns();
 
   if (!s_resolved) {
-    if (!resolve()) {
-      showOffline(now);
-      delay(1000);
-      return;
-    }
+    if (now < s_nextResolveAt) return;
+    s_nextResolveAt = now + 1000;
+    if (!resolve()) return;
     s_resolved = true;
   }
 
@@ -169,9 +175,10 @@ void ringPoll(uint32_t now) {
     s_failures = 0;
     ledsShow(frame);
     s_lastShownAt = millis();
+    s_lastFrameAt = millis();
   } else if (++s_failures >= OFFLINE_AFTER_FAILURES) {
     s_failures = 0;
     s_resolved = false;  // 重新发现
-    showOffline(now);
+    s_nextResolveAt = millis() + 1000;
   }
 }
