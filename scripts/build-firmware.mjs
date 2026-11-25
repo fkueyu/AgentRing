@@ -25,7 +25,7 @@ const publicDir = resolve(
 )
 const cli = process.env.ARDUINO_CLI
   || '/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli'
-const fqbn = 'esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=huge_app'
+const fqbn = 'esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs'
 const version = readFileSync(join(root, 'VERSION'), 'utf8').trim()
 const sketch = join(root, 'firmware/esp32/agentring_ring')
 const work = mkdtempSync(join(tmpdir(), 'agentring-fw-'))
@@ -69,7 +69,7 @@ try {
     version,
     builtAt: new Date().toISOString(),
     fqbn,
-    partitionScheme: 'huge_app',
+    partitionScheme: 'min_spiffs',
     app: {
       file: appName,
       offset: 0x10000,

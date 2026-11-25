@@ -20,6 +20,14 @@
 
 接线、供电、编译和烧录说明见 [docs/hardware.zh.md](../docs/hardware.zh.md)。
 
+
+## OTA 更新
+
+App Store 版使用 `min_spiffs` 分区：两个 1.5 MB app 槽加 OTA 数据扇区。固件在
+`:8080` 上提供带 token 的 `POST /ota`，接收原始 app 镜像并写入非活动槽；
+`GET /version` 返回 `AGENTRING_FW_VERSION`。macOS App 使用官网 manifest 镜像，
+上传前校验 SHA-256。从旧 `huge_app` 迁移需要一次 USB 重刷，之后只走 Wi-Fi。
+
 ## 发布构建与托管
 
 App 从官网下载 USB 镜像。下面的脚本会生成普通 app 镜像、完整恢复镜像和 SHA-256 manifest：
@@ -36,6 +44,6 @@ node scripts/build-firmware.mjs --public-dir ../web/public/agentring/firmware
 
 ```sh
 arduino-cli compile \
-  --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=huge_app" \
+  --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs" \
   esp32/agentring_ring
 ```

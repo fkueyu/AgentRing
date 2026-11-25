@@ -21,6 +21,16 @@
 See [docs/hardware.md](../docs/hardware.md) for wiring, power, build and flash
 instructions.
 
+
+## OTA updates
+
+The App Store build uses the `min_spiffs` partition layout: two 1.5 MB app slots
+plus the OTA data sector. The firmware listens on `:8080` for a token-protected
+`POST /ota` with a raw application image and writes it to the inactive slot via
+`Update`. `GET /version` returns `AGENTRING_FW_VERSION`. The macOS app sends the
+official manifest image and verifies its SHA-256 before upload. USB migration is
+needed once from an older `huge_app` image; after that, updates are Wi-Fi only.
+
 ## Release build and hosting
 
 The app downloads USB images from the official site. Build and publish both the
@@ -39,6 +49,6 @@ Compile check:
 
 ```sh
 arduino-cli compile \
-  --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=huge_app" \
+  --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs" \
   esp32/agentring_ring
 ```

@@ -132,6 +132,7 @@ hook 安装使用仓库命令（`npm run install:codex` / `npm run install:claud
 | DELETE | `/preview` | 撤销预览，恢复实时帧；仅 loopback |
 | GET | `/health` | 存活、service 版本、会话数、帧/流计数、当前 preview |
 | TCP | `:7802` | 原始帧流：每 33 ms 一帧 72 字节，长连接 |
+| HTTP | 灯环 `:8080` | 固件 OTA（`POST /ota` + `X-AgentRing-Token`，`GET /version`）；仅 Wi-Fi/局域网 |
 
 `/capabilities` 返回 `{version: 2, standby, accents, standbyPalettes, effects}`。
 `accents` / `standbyPalettes` 是 option 列表，`kind` 为 `state`、`source`、`mono`、

@@ -25,10 +25,14 @@ All notable changes are documented here. The format follows
 - **Demo mode** in **General → Maintenance** replaces the live sessions with
   three synthetic agents for demos and App Store review; the frame pump, menu
   bar and ring continue normally.
-- Native USB firmware flashing: **General → Ring firmware** fetches the official
-  manifest, verifies the app image SHA-256, configures the ESP32-C3 ROM loader's
-  SPI flash, writes 1 KB blocks at `0x10000` and hard-resets the ring. Verified
-  on a connected ESP32-C3; Wi-Fi/NVS are preserved.
+- Native USB firmware flashing for the direct/recovery build: **General → Ring
+  firmware** fetches the official manifest, verifies the app image SHA-256,
+  configures the ESP32-C3 ROM loader's SPI flash, writes 1 KB blocks at
+  `0x10000` and hard-resets the ring. Verified on a connected ESP32-C3.
+- Wi-Fi OTA for App Store builds: firmware switched to `min_spiffs` dual 1.5 MB
+  app partitions, a token-protected LAN HTTP endpoint streams the image into the
+  inactive partition, and the App verifies SHA-256 before upload. Verified
+  end-to-end on the ring; Wi-Fi/NVS are preserved.
 - The app now hosts the HTTP API (7801), TCP frame stream (7802), Bonjour
   advertisement, config/state persistence and source detection itself. The
   code and runtime no longer depend on a Node daemon or launchd job.

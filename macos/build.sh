@@ -25,7 +25,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 echo "==> compiling"
-swift build -c release --package-path "$ROOT/macos"
+swift build -c release --package-path "$ROOT/macos" -Xswiftc -DDIRECT_BUILD
 cp "$ROOT/macos/.build/release/AgentRing" "$APP/Contents/MacOS/AgentRing"
 
 echo "==> Info.plist"

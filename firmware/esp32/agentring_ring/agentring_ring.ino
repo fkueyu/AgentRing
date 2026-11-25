@@ -19,6 +19,7 @@
 #include "leds.h"
 #include "portal_ui.h"
 #include "ring_client.h"
+#include "ota_server.h"
 
 
 static int s_reconnectFailures = 0;
@@ -109,6 +110,7 @@ static bool connectWifi(bool keepAp = false) {
   if (ok) {
     s_reconnectFailures = 0;
     ringEnsureMdns();
+    otaBegin();
   }
   return ok;
 }
@@ -383,5 +385,6 @@ void loop() {
     return;
   }
 
-  ringPoll(now);
+  otaPoll();
+  if (!otaBusy()) ringPoll(now);
 }

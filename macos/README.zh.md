@@ -29,14 +29,14 @@ xcodebuild -project AgentRing.xcodeproj -scheme AgentRing \
   -configuration Release CODE_SIGNING_ALLOWED=NO build
 ```
 
-该 target 已带 App Sandbox + Hardened Runtime、网络 client/server 与 USB entitlement、
+该 target 已带 App Sandbox + Hardened Runtime、网络 client/server entitlement、
 AppIcon asset catalog、隐私清单和两套本地化。`build.sh` 仍用于直接分发构建。App 和
 `AgentRingCore` 使用 Swift 6 语言模式；测试命令为
 `swift test --package-path macos/AgentRingCore`。
 
-**还不能提交审核：** 这只是 App Store 的工程脚手架。自包含 Swift service 和 USB 固件
-刷写还没有移植；当前 App 仍连接 Node service 并使用 `launchctl`，后者在 App Store 沙盒里
-不可用。
+**还不能提交审核：** 自包含服务已经内嵌，App Store 版通过 Wi-Fi OTA 更新固件；直发版/
+恢复工具另有已验证的原生 USB 刷写。App 内一键 hook 安装（沙盒）、签名、TestFlight 和
+审核说明仍待完成。
 
 | 文件 | 职责 |
 |---|---|

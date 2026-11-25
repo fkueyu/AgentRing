@@ -97,7 +97,7 @@ Plugins 里关开 bundle。插件只连 `127.0.0.1:7801`，不需要凭据。
 接线和烧录见 [硬件](hardware.zh.md)。提交前编译：
 
 ```sh
-arduino-cli compile --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=huge_app" \
+arduino-cli compile --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs" \
   firmware/esp32/agentring_ring
 ```
 

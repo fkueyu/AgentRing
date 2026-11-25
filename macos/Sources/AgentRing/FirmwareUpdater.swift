@@ -41,10 +41,12 @@ final class FirmwareUpdater: ObservableObject {
     @Published var selectedPort: String?
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var progress: Double = 0
+    @Published private(set) var indeterminate = false
     @Published private(set) var downloadedVersion: String?
 
-    private let manifestURL = URL(string: "https://ainx.ink/agentring/firmware/manifest.json")!
-    private let baseURL = URL(string: "https://ainx.ink/agentring/firmware/")!
+    private let manifestURL: URL
+    private let baseURL: URL
+    private let otaToken = "agentring-ota-2026"
     /// The status URLSession is deliberately short-timeout; firmware is larger
     /// and may take longer than its 4 s resource limit.
     private let firmwareSession: URLSession = {
@@ -57,7 +59,18 @@ final class FirmwareUpdater: ObservableObject {
     }()
 
     init() {
+        let base: URL
+        if let raw = ProcessInfo.processInfo.environment["AGENTRING_FIRMWARE_BASE"],
+           let url = URL(string: raw) {
+            base = url
+        } else {
+            base = URL(string: "https://ainx.ink/agentring/firmware/")!
+        }
+        baseURL = base
+        manifestURL = base.appendingPathComponent("manifest.json")
+        #if DIRECT_BUILD
         refreshPorts()
+        #endif
     }
 
     var busy: Bool { phase.isBusy }
@@ -95,8 +108,9 @@ final class FirmwareUpdater: ObservableObject {
         }
     }
 
-    func flash() async {
+    func flashUsb() async {
         guard !busy, let manifest, let port = selectedPort else { return }
+        indeterminate = false
         do {
             phase = .downloading
             progress = 0
@@ -110,6 +124,55 @@ final class FirmwareUpdater: ObservableObject {
         } catch {
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    func flashOTA(ringIP: String) async {
+        guard !busy, let manifest, !ringIP.isEmpty else { return }
+        do {
+            phase = .downloading
+            progress = 0
+            indeterminate = false
+            let imageURL = try await download(manifest.app)
+            let image = try Data(contentsOf: imageURL)
+
+            phase = .flashing
+            indeterminate = true
+            var request = URLRequest(url: URL(string: "http://\(ringIP):8080/ota")!)
+            request.httpMethod = "POST"
+            request.timeoutInterval = 120
+            request.setValue("application/octet-stream", forHTTPHeaderField: "content-type")
+            request.setValue(otaToken, forHTTPHeaderField: "X-AgentRing-Token")
+            // A successful OTA reboots the ring and may drop the connection
+            // before the response is fully delivered; treat that as expected
+            // and verify with /version below instead.
+            _ = try? await firmwareSession.upload(for: request, from: image)
+            indeterminate = false
+
+            let ready = await waitForOTA(ringIP: ringIP)
+            if ready {
+                phase = .done
+                progress = 1
+            } else {
+                phase = .failed("灯环没有重新上线；检查电源后重试，或改用 USB 恢复。")
+            }
+        } catch {
+            indeterminate = false
+            phase = .failed(error.localizedDescription)
+        }
+    }
+
+    private func waitForOTA(ringIP: String) async -> Bool {
+        for _ in 0..<12 {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            var request = URLRequest(url: URL(string: "http://\(ringIP):8080/version")!)
+            request.timeoutInterval = 3
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            if let (_, response) = try? await firmwareSession.data(for: request),
+               (response as? HTTPURLResponse)?.statusCode == 200 {
+                return true
+            }
+        }
+        return false
     }
 
     private func download(_ image: FirmwareManifest.Image) async throws -> URL {

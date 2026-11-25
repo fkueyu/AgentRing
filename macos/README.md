@@ -31,7 +31,7 @@ xcodebuild -project AgentRing.xcodeproj -scheme AgentRing \
   -configuration Release CODE_SIGNING_ALLOWED=NO build
 ```
 
-The target adds App Sandbox + Hardened Runtime, network/client-server and USB
+The target adds App Sandbox + Hardened Runtime, network client/server
 entitlements, the app icon asset catalog, the privacy manifest and both
 localizations. `build.sh` remains the direct-download build. The app and
 `AgentRingCore` are Swift 6 language mode; run its tests with
@@ -39,8 +39,9 @@ localizations. `build.sh` remains the direct-download build. The app and
 
 **Not submission-ready yet:** this target is scaffolding for the App Store. The
 self-contained service is now embedded in the app, so the runtime no longer uses
-Node or launchd. The USB firmware flasher, in-app hook installation for a
-sandboxed build, signing, TestFlight and review notes are still pending.
+Node or launchd. The App Store build updates firmware over Wi-Fi OTA; the
+direct/recovery build also has native USB flashing. In-app hook installation for
+a sandboxed build, signing, TestFlight and review notes are still pending.
 
 | File | Responsibility |
 |---|---|
@@ -52,7 +53,8 @@ sandboxed build, signing, TestFlight and review notes are still pending.
 | `Sources/AgentRing/LightingTab.swift` | Lighting studio shell: live rail, section bar and overview cards |
 | `Sources/AgentRing/LightingPanels.swift` | Display / standby / layout / states panels; accent palette + per-state effect/speed; previews are mirrored through `POST /preview` |
 | `Sources/AgentRing/SourcesTab.swift` | Install/connection status per agent (via `/sources`), on-ring toggles and colour wells |
-| `Sources/AgentRing/GeneralTab.swift` | Service/ring diagnostics and maintenance |
+| `Sources/AgentRing/GeneralTab.swift` | Service/ring diagnostics, OTA/USB firmware and maintenance |
+| `Sources/AgentRing/FirmwareUpdater.swift` | Manifest fetch, SHA-256 verification, OTA and direct-build USB flashing |
 | `AgentRingCore/` | Swift 6 core: state machine, v3 config and frame renderer with 42 tests |
 | `Sources/AgentRing/EmbeddedService.swift` | In-process HTTP 7801/TCP 7802, preview, persistence and source probe |
 | `Sources/AgentRing/HTTPServer.swift` | Loopback HTTP/1.1 server |

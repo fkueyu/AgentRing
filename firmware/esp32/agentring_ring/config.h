@@ -19,6 +19,13 @@
 // Service TCP frame stream (72-byte RGB frames over one connection).
 #define AGENTRING_STREAM_PORT 7802
 
+// ---- OTA ----
+// LAN-only HTTP OTA endpoint. The token is shared with the macOS app; it is a
+// guard against accidental requests, not a substitute for a trusted network.
+#define AGENTRING_OTA_PORT 8080
+#define AGENTRING_OTA_TOKEN "agentring-ota-2026"
+#define AGENTRING_FW_VERSION "0.4.0"
+
 // ---- 硬件 ----
 #define LED_GPIO 10         // 灯环 DIN（实物接 IO10；避开 strapping 2/8/9 和 USB 18/19）
 #define LED_COUNT 24

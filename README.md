@@ -25,7 +25,7 @@ launchd 守护进程。
 - **原生 macOS App**：SwiftUI 菜单栏工具，设置窗口四页——预览、灯光、来源、通用；会话列表在预览页下半部分。
 - **双语**：**通用 → 语言** 可切换中文/英文，默认跟随系统。
 - **演示模式**：**通用 → 维护** 可用 3 个合成会话替换真实会话，没有 agent 或硬件也能演示预览、菜单栏和灯环动效。
-- **USB 固件更新**：**通用 → 灯环固件** 读取官网 manifest、下载 app 镜像、校验 SHA-256，并通过 ESP32-C3 原生 USB-Serial/JTAG ROM loader 刷写；只写 `0x10000` 的 app 分区，保留 Wi-Fi/NVS。
+- **固件更新**：**通用 → 灯环固件** 读取官网 manifest、下载 app 镜像并校验 SHA-256。App Store 版通过 Wi-Fi OTA 写入 `min_spiffs` 备用分区；直发版/恢复工具还可走 ESP32-C3 原生 USB。两者都保留 Wi-Fi/NVS。
 - **预览同步灯环**：在 **灯光 → 状态** 试听动效时，灯环收到同一帧；退出预览立即恢复实时状态。
 - **来源页检测接入**：检测 DeepSeek Harness / Codex / Claude Code，以及 DSH 插件、Codex / Claude hooks 是否已安装。hook 安装目前通过仓库命令（`npm run install:codex` / `install:claude`）；其他工具仍可直接上报 `/ingest`。
 - **DSH 宿主插件**：生命周期、工具调用、审批和 `ask_user_question` 都会上报。
@@ -114,7 +114,7 @@ npm run install:claude    # 只装 Claude Code
 
 ```sh
 CLI="/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli"
-FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=huge_app"
+FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs"
 "$CLI" compile --fqbn "$FQBN" firmware/esp32/agentring_ring
 "$CLI" upload  -p /dev/cu.usbmodemXXXX --fqbn "$FQBN" firmware/esp32/agentring_ring
 ```

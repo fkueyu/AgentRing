@@ -279,3 +279,23 @@
 "刷写完成" = "Flash complete";
 
 "可刷写" = "Ready";
+
+"无线更新" = "Wireless update";
+
+"OTA 更新" = "OTA update";
+
+"USB 刷写" = "USB flash";
+
+"灯环已连接" = "Ring connected";
+
+"开始更新" = "Start update";
+
+"更新灯环固件？" = "Update ring firmware?";
+
+"正在通过 Wi-Fi 写入…" = "Writing over Wi-Fi…";
+
+"OTA 通过 Wi-Fi 写入备用 app 分区并重启，保留 Wi-Fi/NVS；USB 只用于直发版恢复。更新期间不要断电断开网络。" = "OTA writes the inactive app partition over Wi-Fi and reboots, keeping Wi-Fi/NVS. USB is only for the direct build and recovery. Do not cut power or network during the update.";
+
+"通过 Wi-Fi 写入备用 app 分区并重启；保留 Wi-Fi/NVS。更新期间不要断电。" = "Writes the inactive app partition over Wi-Fi and reboots; Wi-Fi/NVS are preserved. Do not cut power during the update.";
+
+"通过 USB 写入 app 分区；保留 Wi-Fi/NVS。刷写期间不要断开 USB。" = "Writes the app partition over USB; Wi-Fi/NVS are preserved. Do not unplug USB while flashing.";

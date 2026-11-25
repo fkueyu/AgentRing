@@ -104,7 +104,7 @@ DSH or toggle the bundle off/on in Plugins. The plugin talks only to
 See [Hardware](hardware.md) for wiring and flashing. Compile before committing:
 
 ```sh
-arduino-cli compile --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=huge_app" \
+arduino-cli compile --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs" \
   firmware/esp32/agentring_ring
 ```
 

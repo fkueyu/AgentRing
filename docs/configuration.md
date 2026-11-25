@@ -181,6 +181,7 @@ change what the ring shows.
 | DELETE | `/preview` | Drop the preview and restore the live frame; loopback only |
 | GET | `/health` | Liveness, service version, session count, frame/stream counters and the active preview |
 | TCP | `:7802` | Raw frame stream: 72 bytes per tick (~30 fps), one connection |
+| HTTP | ring `:8080` | Firmware OTA (`POST /ota` with `X-AgentRing-Token`, `GET /version`); Wi-Fi/LAN only |
 
 `/capabilities` returns `{version: 2, standby, accents, standbyPalettes,
 effects}`. `accents` and `standbyPalettes` are option lists:

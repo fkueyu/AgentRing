@@ -50,5 +50,5 @@ jobs:
       - name: Compile ring firmware
         run: |
           arduino-cli compile \
-            --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=huge_app" \
+            --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs" \
             firmware/esp32/agentring_ring
