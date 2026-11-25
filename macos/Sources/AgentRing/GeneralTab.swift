@@ -39,7 +39,7 @@ struct GeneralTab: View {
             ScrollView(.vertical) {
                 VStack(spacing: 14) {
                     SettingsCard("连接") {
-                        SettingRow("本地服务", caption: "内置 · " + model.base.absoluteString.replacingOccurrences(of: "http://", with: "")) {
+                        SettingRow("本地服务", caption: L10n.text("内置") + " · " + model.base.absoluteString.replacingOccurrences(of: "http://", with: "")) {
                             Label(
                                 LocalizedStringKey(model.connected ? "已连接" : "未连接"),
                                 systemImage: model.connected ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
@@ -97,7 +97,7 @@ struct GeneralTab: View {
                         SettingRow(
                             "无线更新",
                             caption: model.ringConnected
-                                ? (model.ringIP.isEmpty ? "灯环已连接" : "灯环 \(model.ringIP)")
+                                ? (model.ringIP.isEmpty ? L10n.text("灯环已连接") : L10n.text("灯环") + " " + model.ringIP)
                                 : L10n.text("灯环未连接")
                         ) {
                             Button("OTA 更新") {

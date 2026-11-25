@@ -1,0 +1,1 @@
+AI agent,status light,menu bar,ESP32,WS2812B,developer tools,Codex,Claude,DeepSeek Harness,LED ring

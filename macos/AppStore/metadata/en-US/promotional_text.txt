@@ -1,0 +1,1 @@
+A quiet, native status light for the AI agents running on your Mac.

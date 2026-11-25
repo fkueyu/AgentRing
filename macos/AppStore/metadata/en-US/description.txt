@@ -1,0 +1,12 @@
+AgentRing turns the live activity of Codex, DeepSeek Harness and Claude Code into a 24-LED status ring, with a native menu-bar app that stays out of the way.
+
+• See waiting, error, editing, running-tool, thinking, done and idle states at a glance.
+• Preview exactly what the physical ring receives, and audition effects before committing.
+• Tune brightness, gamma, power budget, night mode, layout and per-state motion without touching code.
+• Demo mode shows a complete, populated interface without hardware.
+• The app hosts its local service; no account, no cloud, no analytics.
+• App Store builds update compatible ring firmware over Wi-Fi with a verified image.
+
+AgentRing is open source. The hardware is an ESP32-C3 driving a 24 × WS2812B ring; the enclosure files and build guide are on the project site. Agent integrations are installed locally outside the App Store sandbox.
+
+Privacy: AgentRing does not collect or transmit personal data. The local service reads only short session metadata (source, session id, working directory, tool name and state) and binds its HTTP API to loopback.
