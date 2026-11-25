@@ -7,6 +7,7 @@ import Network
 
 struct HTTPRequest: Sendable {
     let method: String
+    let version: String
     let path: String
     let query: [String: String]
     let headers: [String: String]
@@ -54,11 +55,11 @@ struct HTTPResponse: Sendable {
         HTTPResponse(status: status, headers: [:], body: Data())
     }
 
-    func serialized() -> Data {
+    func serialized(keepAlive: Bool = false) -> Data {
         var head = "HTTP/1.1 \(status) \(Self.reason(status))\r\n"
         var all = headers
         all["Content-Length"] = String(body.count)
-        all["Connection"] = "close"
+        all["Connection"] = keepAlive ? "keep-alive" : "close"
         for key in all.keys.sorted() {
             head += "\(key): \(all[key] ?? "")\r\n"
         }
@@ -169,7 +170,10 @@ final class HTTPServer: @unchecked Sendable {
                     let response = request.isLoopback
                         ? await self.handler(request)
                         : HTTPResponse.text("local only", status: 403)
-                    self.send(response, on: connection, id: id)
+                    let keepAlive = request.version != "HTTP/1.0"
+                        && request.headers["connection"]?.lowercased() != "close"
+                        && request.isLoopback
+                    self.send(response, on: connection, id: id, close: !keepAlive, keepAlive: keepAlive)
                 }
             case .badRequest:
                 self.send(.text("bad request", status: 400), on: connection, id: id, close: true)
@@ -205,6 +209,7 @@ final class HTTPServer: @unchecked Sendable {
         guard parts.count >= 2 else { return .badRequest }
         let method = String(parts[0]).uppercased()
         let target = String(parts[1])
+        let version = parts.count >= 3 ? String(parts[2]) : "HTTP/1.1"
 
         var headers: [String: String] = [:]
         for line in lines.dropFirst() {
@@ -231,6 +236,7 @@ final class HTTPServer: @unchecked Sendable {
 
         return .request(HTTPRequest(
             method: method,
+            version: version,
             path: path,
             query: query,
             headers: headers,
@@ -243,17 +249,24 @@ final class HTTPServer: @unchecked Sendable {
         _ response: HTTPResponse,
         on connection: NWConnection,
         id: UUID,
-        close: Bool = true
+        close: Bool = true,
+        keepAlive: Bool = false
     ) {
-        let data = response.serialized()
+        let data = response.serialized(keepAlive: keepAlive)
         connection.send(content: data, completion: .contentProcessed { [weak self] _ in
             guard let self else { return }
             if close {
                 self.queue.async { self.remove(id, connection) }
+            } else if keepAlive {
+                // Reuse the socket for the next /frame poll. Closing every
+                // preview frame made the preview visibly less smooth.
+                self.queue.async {
+                    guard self.connections[id] != nil else { return }
+                    self.receive(connection, id: id, buffer: Data())
+                }
             }
         })
         if close {
-            // Ensure a handler that never answers still tears down the socket.
             queue.asyncAfter(deadline: .now() + 5) { [weak self] in
                 self?.remove(id, connection)
             }

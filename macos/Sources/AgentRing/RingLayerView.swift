@@ -112,9 +112,13 @@ final class RingFrameView: NSView {
     private func startLoop() {
         loop?.cancel()
         loop = Task { [weak self] in
+            var next = ContinuousClock.now
             while !Task.isCancelled {
                 await self?.tick()
-                try? await Task.sleep(nanoseconds: 33_000_000)
+                next += .milliseconds(33)
+                let now = ContinuousClock.now
+                if next < now { next = now }
+                try? await Task.sleep(until: next, clock: .continuous)
             }
         }
     }
