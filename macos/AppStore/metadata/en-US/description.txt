@@ -1,12 +1,23 @@
-AgentRing turns the live activity of Codex, DeepSeek Harness and Claude Code into a 24-LED status ring, with a native menu-bar app that stays out of the way.
+AgentRing is a quiet, native status light for the AI agents running on your Mac.
 
-• See waiting, error, editing, running-tool, thinking, done and idle states at a glance.
-• Preview exactly what the physical ring receives, and audition effects before committing.
-• Tune brightness, gamma, power budget, night mode, layout and per-state motion without touching code.
-• Demo mode shows a complete, populated interface without hardware.
-• The app hosts its local service; no account, no cloud, no analytics.
-• App Store builds update compatible ring firmware over Wi-Fi with a verified image.
+It turns the live activity of Codex, DeepSeek Harness and Claude Code into a 24-LED ring and a menu-bar app that stays out of the way. Waiting, error, editing, running-tool, thinking, done and idle each get a distinct colour and motion, so you can glance at the ring instead of switching windows.
 
-AgentRing is open source. The hardware is an ESP32-C3 driving a 24 × WS2812B ring; the enclosure files and build guide are on the project site. Agent integrations are installed locally outside the App Store sandbox.
+FEATURES
 
-Privacy: AgentRing does not collect or transmit personal data. The local service reads only short session metadata (source, session id, working directory, tool name and state) and binds its HTTP API to loopback.
+• Live status ring — see which agent needs attention at a glance.
+• One frame, one truth — the app preview and the physical ring receive the same 72-byte frame.
+• Lighting studio — brightness, gamma, power protection, night mode, standby, layout and per-state effects, with a live preview.
+• Demo mode — explore the full interface with three synthetic sessions when no agent or ring is available.
+• Local-first — no account, no cloud, no analytics, no advertising.
+• Firmware updates — compatible ESP32-C3 rings update over Wi-Fi with a verified image.
+• Bilingual — switch between English and Simplified Chinese at any time.
+
+HARDWARE
+
+AgentRing is designed for an open-source ESP32-C3 board driving a 24 × WS2812B ring. The hardware is optional for trying Demo mode, and is not sold inside the app. Agent integrations and the physical ring are set up outside the App Store sandbox; the app links to the setup guide.
+
+PRIVACY
+
+Session metadata stays on your Mac. The local HTTP API binds to loopback; only the read-only frame stream is exposed on the local network for the ring. There is no account, no cloud sync, no analytics and no advertising.
+
+Requires macOS 14 or later. AgentRing is a menu-bar utility with no Dock icon.

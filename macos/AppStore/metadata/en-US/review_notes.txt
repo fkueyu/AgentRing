@@ -1,12 +1,12 @@
-AgentRing is a menu-bar app for an optional ESP32-C3 LED ring.
+AgentRing is a menu-bar companion for an optional open-source ESP32-C3 LED ring. There is no account, login, purchase or cloud account.
 
-No account, login, purchase or network account is required. On first launch the app starts a local-only service on 127.0.0.1:7801/7802 and advertises _agentring._tcp for the ring.
-
-To review the full interface without hardware:
-1. Open Settings (⌘,).
+To review the complete interface without hardware:
+1. Open AgentRing from the menu bar, then Settings (⌘,).
 2. Go to General → Maintenance.
-3. Enable Demo mode. Three synthetic sessions appear in Preview; the menu bar and ring preview update.
+3. Enable Demo mode. Preview shows three synthetic sessions; Lighting shows the live ring preview and the menu bar updates.
 
-The App Store build updates ring firmware over the local network (OTA) only. The direct-download/recovery build also supports USB flashing; there is no USB access in the App Store build.
+The app starts a local-only service on 127.0.0.1:7801/7802 and advertises _agentring._tcp for the ring. All HTTP routes are loopback-only; the read-only TCP frame stream is local-network only.
 
-Agent integrations (Codex, DeepSeek Harness, Claude Code) are installed by the user outside the App Store sandbox. The Sources page links to the setup guide and never writes those tools' configuration files. No user data is collected.
+The App Store build updates compatible ring firmware over Wi-Fi (OTA) only. It does not access USB. The direct-download/recovery build also supports USB flashing, but that build is not submitted.
+
+Agent integrations (Codex, DeepSeek Harness, Claude Code) are installed by the user outside the App Store sandbox. The Sources page links to the setup guide and never writes those tools’ configuration files. No user data is collected.

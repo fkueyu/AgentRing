@@ -1,8 +1,11 @@
 # App Store 素材
 
 这里放 AgentRing 的 Mac App Store 截图和本地化元数据。截图是 2560 × 1600 PNG，
-每种语言四页：预览、灯光、来源、通用。截图取自 App Store 构建（没有 USB 控件），
-并开启了演示模式。
+每种语言三页：预览、灯光、通用。截图取自 App Store 构建，并开启了演示模式。
+
+完整可复制版本（含分类、年龄分级、隐私、出口合规和审核联系人）在
+[`listing/zh-Hans/listing.md`](listing/zh-Hans/listing.md)。下面的文本文件是同一份
+文案按 App Store Connect 字段拆分的结果。
 
 元数据文件按 App Store Connect 字段命名：
 
@@ -10,6 +13,8 @@
 - `description.txt`、`keywords.txt`
 - `support_url.txt`、`marketing_url.txt`、`privacy_url.txt`
 - `release_notes.txt`、`review_notes.txt`
+
+App 版本：**0.9.0**。
 
 上传前：
 

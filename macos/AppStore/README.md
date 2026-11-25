@@ -6,12 +6,19 @@ Preview, Lighting and General. They were captured from the App Store build with
 Demo mode enabled. Sources is not shown because the sandboxed build only links
 to the external agent setup guide.
 
+The full copy/paste listing, including category, age rating, privacy, export
+compliance and review contact, is in
+[`listing/en-US/listing.md`](listing/en-US/listing.md). The text files below are
+the same copy in App Store Connect's per-field format.
+
 Metadata files use App Store Connect's field names:
 
 - `name.txt`, `subtitle.txt`, `promotional_text.txt`
 - `description.txt`, `keywords.txt`
 - `support_url.txt`, `marketing_url.txt`, `privacy_url.txt`
 - `release_notes.txt`, `review_notes.txt`
+
+App version: **0.9.0**.
 
 Before uploading:
 

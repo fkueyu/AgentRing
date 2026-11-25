@@ -1,1 +1,1 @@
-AI agent,状态灯,菜单栏,ESP32,WS2812B,开发者工具,Codex,Claude,DeepSeek Harness,灯环
+AI agent,状态灯,菜单栏,LED 灯环,ESP32,开发者工具,Codex,Claude,DeepSeek,固件
