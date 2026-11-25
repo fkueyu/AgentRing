@@ -1,8 +1,8 @@
 // FrameStreamServer.swift — raw TCP 7802 frame stream for the ESP32.
 //
-// Clients read exactly 72 bytes at a time. The server pushes a fresh frame at
-// ~30 fps and deliberately drops a tick for a slow client rather than building
-// a stale backlog.
+// Clients read exactly 72 bytes at a time. The app's fixed 30 fps frame pump
+// pushes the latest frame here; a slow client simply misses a tick rather than
+// building a stale backlog.
 
 import Foundation
 import Network
@@ -19,8 +19,6 @@ struct FrameStreamStats: Sendable, Equatable {
 }
 
 final class FrameStreamServer: @unchecked Sendable {
-    typealias Provider = @Sendable () async -> [UInt8]
-
     private struct Client {
         let id: UUID
         let connection: NWConnection
@@ -29,17 +27,13 @@ final class FrameStreamServer: @unchecked Sendable {
     }
 
     private let port: UInt16
-    private let provider: Provider
     private let queue = DispatchQueue(label: "ink.ainx.agentring.frames")
     private var listener: NWListener?
     private var clients: [UUID: Client] = [:]
-    private var timer: DispatchSourceTimer?
-    private var fetching = false
     private var state = FrameStreamStats()
 
-    init(port: UInt16, provider: @escaping Provider) {
+    init(port: UInt16) {
         self.port = port
-        self.provider = provider
     }
 
     func start() throws {
@@ -49,7 +43,9 @@ final class FrameStreamServer: @unchecked Sendable {
                 NSLocalizedDescriptionKey: "invalid stream port",
             ])
         }
-        let parameters = NWParameters.tcp
+        let tcp = NWProtocolTCP.Options()
+        tcp.noDelay = true
+        let parameters = NWParameters(tls: nil, tcp: tcp)
         parameters.allowLocalEndpointReuse = true
         let listener = try NWListener(using: parameters, on: nwPort)
         // The ESP32 finds the Mac via Bonjour; without this advertisement it
@@ -65,18 +61,10 @@ final class FrameStreamServer: @unchecked Sendable {
         }
         listener.start(queue: queue)
         self.listener = listener
-
-        let timer = DispatchSource.makeTimerSource(queue: queue)
-        timer.schedule(deadline: .now(), repeating: .milliseconds(33))
-        timer.setEventHandler { [weak self] in self?.tick() }
-        timer.resume()
-        self.timer = timer
     }
 
     func stop() {
         queue.async {
-            self.timer?.cancel()
-            self.timer = nil
             self.listener?.cancel()
             self.listener = nil
             for client in self.clients.values { client.connection.cancel() }
@@ -88,6 +76,14 @@ final class FrameStreamServer: @unchecked Sendable {
 
     func stats() -> FrameStreamStats {
         queue.sync { state }
+    }
+
+    /// Push one frame to every connected ring. The service pump calls this at
+    /// a fixed 30 fps; the stream no longer owns a timer or pulls from the
+    /// service independently.
+    func send(_ frame: [UInt8]) {
+        guard !frame.isEmpty else { return }
+        queue.async { self.broadcast(frame) }
     }
 
     private func accept(_ connection: NWConnection) {
@@ -119,20 +115,6 @@ final class FrameStreamServer: @unchecked Sendable {
         }
         state.clients = clients.count
         client.connection.cancel()
-    }
-
-    private func tick() {
-        guard !clients.isEmpty, !fetching else { return }
-        fetching = true
-        Task { [weak self] in
-            guard let self else { return }
-            let frame = await self.provider()
-            self.queue.async {
-                self.fetching = false
-                guard !frame.isEmpty else { return }
-                self.broadcast(frame)
-            }
-        }
     }
 
     private func broadcast(_ frame: [UInt8]) {

@@ -83,6 +83,8 @@ actor AgentRingService {
     private var config = CoreConfig.fallback
     private var http: HTTPServer?
     private var stream: FrameStreamServer?
+    private var framePump: Task<Void, Never>?
+    private var latestFrame: [UInt8] = []
     private var started = false
     private var preview: Preview?
     private var saveTask: Task<Void, Never>?
@@ -102,9 +104,7 @@ actor AgentRingService {
             guard let self else { return .text("service stopped", status: 503) }
             return await self.handle(request)
         }
-        let stream = FrameStreamServer(port: Self.streamPort) { [weak self] in
-            await self?.currentFrame() ?? []
-        }
+        let stream = FrameStreamServer(port: Self.streamPort)
 
         do {
             try http.start()
@@ -117,12 +117,16 @@ actor AgentRingService {
         self.http = http
         self.stream = stream
         started = true
+        startFramePump()
         NSLog("AgentRing service listening on \(Self.httpPort)/tcp \(Self.streamPort)")
     }
 
     func stop() async {
         saveTask?.cancel()
         saveTask = nil
+        framePump?.cancel()
+        framePump = nil
+        latestFrame = []
         http?.stop()
         stream?.stop()
         http = nil
@@ -294,7 +298,35 @@ actor AgentRingService {
         return preview
     }
 
+    private func startFramePump() {
+        framePump?.cancel()
+        framePump = Task { [weak self] in
+            var next = ContinuousClock.now
+            while !Task.isCancelled {
+                await self?.pumpFrame()
+                next += .milliseconds(33)
+                let now = ContinuousClock.now
+                if next < now { next = now }
+                try? await Task.sleep(until: next, clock: .continuous)
+            }
+        }
+    }
+
+    private func pumpFrame() async {
+        let now = Date().timeIntervalSince1970 * 1_000
+        let frame = await renderCurrentFrame(now: now)
+        latestFrame = frame
+        stream?.send(frame)
+    }
+
+    /// HTTP /frame reads the pump's latest frame, so the app preview and the
+    /// physical ring always consume the same 30 fps sample.
     private func currentFrame(now: Double = Date().timeIntervalSince1970 * 1_000) async -> [UInt8] {
+        if !latestFrame.isEmpty { return latestFrame }
+        return await renderCurrentFrame(now: now)
+    }
+
+    private func renderCurrentFrame(now: Double) async -> [UInt8] {
         if let active = activePreview(now: now) {
             return renderPreview(active.state, effect: active.effect, now: now)
         }

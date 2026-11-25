@@ -104,7 +104,9 @@ final class HTTPServer: @unchecked Sendable {
 
     func start() throws {
         guard listener == nil else { return }
-        let parameters = NWParameters.tcp
+        let tcp = NWProtocolTCP.Options()
+        tcp.noDelay = true
+        let parameters = NWParameters(tls: nil, tcp: tcp)
         parameters.allowLocalEndpointReuse = true
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
             throw NSError(domain: "AgentRing.HTTP", code: 1, userInfo: [
