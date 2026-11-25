@@ -1,1 +1,1 @@
-AgentRing 0.4.0: a self-contained local service, Demo mode, Wi-Fi firmware updates for the ESP32-C3 ring, and a refined bilingual interface.
+AgentRing 0.9.0: a self-contained local service, Demo mode, Wi-Fi firmware updates for the ESP32-C3 ring, and a refined bilingual interface.

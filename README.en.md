@@ -12,7 +12,7 @@ service built in. It collects Codex / DeepSeek Harness / Claude Code activity,
 renders a 72-byte RGB frame and serves it to its own preview and to the ESP32-C3
 ring. There is no external Node daemon and no launchd helper.
 
-Current version **0.4.0** · [Website](https://ainx.ink/agentring/) · [Installation](docs/installation.md) · [Usage](docs/usage.md) · [Changelog](CHANGELOG.md)
+Current version **0.9.0** · [Website](https://ainx.ink/agentring/) · [Installation](docs/installation.md) · [Usage](docs/usage.md) · [Changelog](CHANGELOG.md)
 
 ![Preview](docs/images/settings-preview.png)
 
@@ -158,7 +158,7 @@ interface and day-to-day operation.
 
 ## Status and limitations
 
-- Current version 0.4.0; config is v3. The external Node daemon was removed in this development line; the app hosts the service itself.
+- Current version 0.9.0; config is v3. The external Node daemon was removed in this development line; the app hosts the service itself.
 - The primary integration today is DeepSeek Harness; the Codex / Claude Code hooks can be installed from the repo, but are not installed by default. Claude Code's `StopFailure` also drives the error state.
 - The local service has no authentication: HTTP binds loopback only; the read-only TCP frame stream on `7802` is open to the LAN. Use it on trusted networks only.
 - One-click hook installation and the App Store distribution path (USB flasher, sandbox file access, TestFlight) are still in progress.

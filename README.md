@@ -11,7 +11,7 @@ AgentRing 是一个本地优先的 macOS App，状态机、渲染器和本地服
 同时提供给 App 预览和 ESP32-C3 灯环。运行时不再需要外部 Node daemon，也不再使用
 launchd 守护进程。
 
-当前版本 **0.4.0** · [官网](https://ainx.ink/agentring/) · [安装](docs/installation.zh.md) · [使用](docs/usage.zh.md) · [更新日志](CHANGELOG.md)
+当前版本 **0.9.0** · [官网](https://ainx.ink/agentring/) · [安装](docs/installation.zh.md) · [使用](docs/usage.zh.md) · [更新日志](CHANGELOG.md)
 
 ![预览](docs/images/settings-preview.png)
 
@@ -146,7 +146,7 @@ FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs"
 
 ## 状态与限制
 
-- 当前版本 0.4.0；配置 v3。本开发线已移除外部 Node daemon，服务由 App 自己提供。
+- 当前版本 0.9.0；配置 v3。本开发线已移除外部 Node daemon，服务由 App 自己提供。
 - 目前主要接入 DeepSeek Harness；Codex / Claude Code hooks 可从仓库安装，但默认不装。Claude Code 的 `StopFailure` 也会驱动报错状态。
 - 本地服务没有鉴权：HTTP 只绑 loopback，7802 的只读 TCP 帧流对局域网开放。只在可信网络使用。
 - App 内一键安装 hook、App Store 分发路径（USB 刷写、沙盒文件访问、TestFlight）仍在开发中。

@@ -6,6 +6,10 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-25
+
+A self-contained App Store build with OTA firmware updates and a native demo.
+
 ### Added
 
 - `AgentRingCore`, a Swift 6 port of the service state model. The first slices
