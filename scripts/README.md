@@ -10,7 +10,7 @@ moving the checkout. The AgentRing runtime does not need Node.
 | `agentring-hook.sh` | Shared hook shim: reads a Codex/Claude hook payload from stdin and posts it to `127.0.0.1:7801/ingest`; always exits 0 |
 | `install-codex-hooks.mjs` | Merges the 7 Codex hook events into `~/.codex/hooks.json`, copies the shim to `~/.agentring/hook.sh` (backs up first; `--uninstall`/`--dry-run`) |
 | `install-claude-hooks.mjs` | Merges the Claude hook events (including `StopFailure`) into `~/.claude/settings.json`, preserving other hooks (backs up first; `--uninstall`/`--dry-run`) |
-| `install-app.mjs` | Optional: writes `com.agentring.app.plist` for `/Applications/AgentRing.app`; a clean quit stays quit, a crash is relaunched |
+| `install-app.mjs` | Optional: writes `ink.ainx.AgentRing.plist` for `/Applications/AgentRing.app`; a clean quit stays quit, a crash is relaunched |
 | `sync-version.mjs` | Keeps package versions in sync with the root `VERSION` file (`--check` for CI) |
 | `build-firmware.mjs` | Compiles the ring firmware and publishes the app/merged USB images plus a SHA-256 manifest under the website `public/agentring/firmware/` |
 

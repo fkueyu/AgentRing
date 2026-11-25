@@ -290,7 +290,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.agentring.app;
+				PRODUCT_BUNDLE_IDENTIFIER = ink.ainx.AgentRing;
 				PRODUCT_NAME = AgentRing;
 				SDKROOT = macosx;
 			};
@@ -369,7 +369,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.agentring.app;
+				PRODUCT_BUNDLE_IDENTIFIER = ink.ainx.AgentRing;
 				PRODUCT_NAME = AgentRing;
 				SDKROOT = macosx;
 			};

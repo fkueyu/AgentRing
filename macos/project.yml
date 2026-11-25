@@ -30,7 +30,7 @@ targets:
         buildPhase: resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.agentring.app
+        PRODUCT_BUNDLE_IDENTIFIER: ink.ainx.AgentRing
         PRODUCT_NAME: AgentRing
         INFOPLIST_FILE: Configuration/Info.plist
         CODE_SIGN_ENTITLEMENTS: Configuration/AgentRing.entitlements

@@ -36,7 +36,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <dict>
   <key>CFBundleName</key><string>AgentRing</string>
   <key>CFBundleDisplayName</key><string>AgentRing</string>
-  <key>CFBundleIdentifier</key><string>com.agentring.app</string>
+  <key>CFBundleIdentifier</key><string>ink.ainx.AgentRing</string>
   <key>CFBundleExecutable</key><string>AgentRing</string>
   <key>CFBundleIconFile</key><string>AgentRing</string>
   <key>CFBundlePackageType</key><string>APPL</string>

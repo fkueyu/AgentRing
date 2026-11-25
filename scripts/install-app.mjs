@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 
-const LABEL = 'com.agentring.app'
+const LABEL = 'ink.ainx.AgentRing'
 const APP = process.env.AGENTRING_APP || '/Applications/AgentRing.app'
 const PLIST = path.join(os.homedir(), 'Library', 'LaunchAgents', `${LABEL}.plist`)
 const uid = process.getuid()
