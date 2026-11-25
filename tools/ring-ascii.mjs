@@ -39,10 +39,10 @@ async function draw() {
 }
 
 if (args.includes('--watch')) {
-  setInterval(() => draw().catch((e) => console.log('daemon not reachable:', e.message)), 120)
+  setInterval(() => draw().catch((e) => console.log('service not reachable:', e.message)), 120)
 } else {
   draw().catch((e) => {
-    console.error('daemon not reachable:', e.message)
+    console.error('service not reachable:', e.message)
     process.exit(1)
   })
 }

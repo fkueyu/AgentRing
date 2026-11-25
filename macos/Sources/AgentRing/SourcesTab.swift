@@ -3,19 +3,19 @@
 // The ring is only ever as connected as the tools feeding it, so this page
 // answers two questions per agent: is the tool installed, and is AgentRing's
 // bridge (a DSH profile plugin, a Codex hooks file, …) installed? Detection
-// comes from the daemon's `/sources` probe, so adding an agent later needs one
+// comes from the service's `/sources` probe, so adding an agent later needs one
 // probe there, not a new page here.
 
 import AppKit
 import SwiftUI
 
 struct SourcesTab: View {
-    @EnvironmentObject private var model: DaemonModel
+    @EnvironmentObject private var model: AgentRingModel
     @State private var showRest = false
     @State private var installing: String?
     @State private var installErrors: [String: String] = [:]
 
-    /// Fallback before the first report, and while the daemon is offline.
+    /// Fallback before the first report, and while the service is offline.
     private let knownIDs = ["dsh", "codex", "claude"]
 
     var body: some View {
@@ -32,7 +32,7 @@ struct SourcesTab: View {
                     otherCard
 
                     if !model.connected {
-                        Text("守护进程未连接，安装状态可能已经过期。")
+                        Text("本地服务未连接，安装状态可能已经过期。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -195,7 +195,7 @@ struct SourcesTab: View {
 
     // MARK: - Derived state
 
-    /// The daemon owns the registry order; before the first report only the
+    /// The service owns the registry order; before the first report only the
     /// agents this app build knows about are listed.
     private var registeredIDs: [String] {
         let reported = model.sourceReport?.entries.map(\.id) ?? []
@@ -291,7 +291,7 @@ struct SourcesTab: View {
     }
 
     private func installLine(_ entry: SourceEntry) -> String {
-        guard model.sourceReport != nil else { return L10n.text("无法检测（守护进程未连接）") }
+        guard model.sourceReport != nil else { return L10n.text("无法检测（本地服务未连接）") }
         guard entry.detected, let install = entry.install else { return L10n.text("未检测到安装") }
         var parts = [L10n.text("已安装")]
         if let version = install.version, !version.isEmpty { parts.append(version) }

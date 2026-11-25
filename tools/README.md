@@ -2,7 +2,7 @@
 
 [中文](README.zh.md) · [English](README.md)
 
-Small local debugging helpers; not part of the daemon runtime.
+Small local debugging helpers; not part of the service runtime.
 
 | Tool | Purpose |
 |---|---|

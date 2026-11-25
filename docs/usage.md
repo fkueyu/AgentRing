@@ -15,8 +15,7 @@ AgentRing is a menu-bar utility with no Dock icon. The item shows:
 - a warning triangle when a session is in error.
 
 Its menu opens the settings window (`⌘,`), lists up to five sessions with their
-state, restarts the daemon, opens the browser preview, and quits the app. A
-clean quit is not relaunched by launchd; a crash is.
+state, and quits AgentRing.
 
 ## The settings window
 
@@ -27,16 +26,16 @@ Four pages, switchable with `⌘1`–`⌘4`:
 | Preview | `⌘1` | What the ring is showing right now, plus the session list |
 | Lighting | `⌘2` | Brightness, standby, layout and per-state appearance |
 | Sources | `⌘3` | Which agents are installed, connected and shown |
-| General | `⌘4` | Daemon/ring diagnostics, maintenance and versions |
+| General | `⌘4` | Service/ring diagnostics, maintenance and versions |
 
-The sidebar footer always shows whether the daemon is connected and whether the
+The sidebar footer always shows whether the service is connected and whether the
 physical ring is receiving frames.
 
 ### Preview
 
 ![Preview page](images/settings-preview.png)
 
-The ring hero is rendered from the daemon's `/frame` bytes — the same bytes the
+The ring hero is rendered from the service's `/frame` bytes — the same bytes the
 ESP32 receives. Below it you get:
 
 - the session count and active count;
@@ -116,7 +115,7 @@ colours**, whatever the accent is. The accent only changes the busy look.
 ![Effect preview](images/settings-preview-sync.png)
 
 When you audition an effect in States, the physical ring shows the same synthetic
-frame: the daemon holds a temporary preview override and serves it on `/frame`
+frame: the service holds a temporary preview override and serves it on `/frame`
 and the TCP stream. The rail reads `/frame` too, so the screen and the ring
 cannot disagree. The card then says “Effect preview · synced to ring”.
 
@@ -139,20 +138,12 @@ One row per supported agent, with an installation and connection status:
 | Wired | The tool and its AgentRing bridge are present |
 | Not wired | The tool is installed but its hook/plugin is missing |
 | Not installed | The tool was not detected on this Mac |
-| Disabled | The plugin is installed but not enabled in its profile |
-| Mismatch | The plugin is installed in a different profile than the running tool |
-| Manual setup | The protocol is supported but no installer is registered |
-| Unknown | The daemon is offline, so detection could not run |
+| Unknown | The service is offline, so detection could not run |
 
-Each row shows the tool version, the install path, the running profile and the
-current session count. Two actions are available for a missing bridge:
-
-- **Connect** — runs AgentRing's own installer for Codex or Claude Code. It
-  merges the hooks into the tool's config, preserves other hooks, writes a
-  timestamped backup and is idempotent. Only AgentRing's allowlisted scripts can
-  be run this way; DSH's package-manager command is copy-only.
-- **Copy command** — the same installer as a terminal command, for manual use or
-  when the daemon cannot run it.
+Each row shows the install path and the current session count. This build
+detects bridges but does not run installers from the app; install Codex/Claude
+hooks with `npm run install:codex` / `npm run install:claude` and the DSH plugin
+with `dsh plugin`. The switch controls whether that source appears on the ring.
 
 The switch controls whether that source appears on the ring at all. The colour
 well sets the tool colour: it drives arcs under the Source colours accent and is the
@@ -165,14 +156,13 @@ they take effect on the ring as soon as events arrive.
 
 ### General
 
-- **Connection**: daemon address, ring IP, fps, restart daemon and open the browser
-  preview.
+- **Connection**: service address, ring IP, fps and restart service.
 - **Language**: switch the interface between 中文 and English, or follow the system.
-  Applies immediately and only affects the app; the daemon and the frame
+  Applies immediately and only affects the app; the service and the frame
   protocol are unchanged.
 - **Maintenance**: clear all session records (useful after an agent is killed without
   sending its end event).
-- **About**: app version, daemon version, hardware summary, menu-bar behaviour.
+- **About**: app version, service version, hardware summary, menu-bar behaviour.
 
 ## States, colours and timing
 
@@ -207,8 +197,7 @@ Since AgentRing 0.3, there is one palette model:
   affects the ring when no session is shown.
 
 Selecting a palette only changes that one field. It never rewrites colours,
-speeds or other settings. The daemon still owns rendering, so the app preview,
-the browser preview and the hardware always show the same frame.
+speeds or other settings. The service still owns rendering, so the app preview,
 
 ## Sessions and the menu bar
 
@@ -231,15 +220,16 @@ the agent itself.
 
 ## Configuration and reset
 
-Settings are stored in `~/.agentring/config.json` (v3). The daemon is the source
-of truth and sanitizes every update. The default palette, layout, motion and
+Settings are stored in `~/.agentring/config.json` (v3) when that path exists,
+otherwise in `~/Library/Application Support/AgentRing/config.json`. The service is
+the source of truth and sanitizes every update. The default palette, layout, motion and
 source list can be restored with the **Restore default lighting…** link at the bottom of
 the Lighting page; it covers display, layout, motion, colours and sources, not the
 agent hooks.
 
-When upgrading from 0.2.x, the daemon migrates the old theme/colour-mode config
-to v3 on startup and rewrites the file once. Back up `~/.agentring/config.json`
-before a cross-minor upgrade if you have custom colours.
+This build reads v3 config directly; v1/v2 migration is still on the App Store
+work list. Back up an old `config.json` before upgrading if you have custom
+colours.
 
 ## Frequently asked
 
@@ -256,7 +246,7 @@ Open Sources; Codex should be **Wired**. Codex asks once to trust hooks; cloud t
 do not run locally and never trigger local hooks.
 
 **Claude sessions never show Error.**
-Re-run **Connect** for Claude Code (or `npm run install:claude`). The installer
+Run `npm run install:claude`. The installer
 adds the `StopFailure` hook, which drives the red state; installations made
 before 0.3.0 only had the seven lifecycle events.
 

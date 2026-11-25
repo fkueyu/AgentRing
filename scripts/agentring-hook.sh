@@ -2,13 +2,13 @@
 # AgentRing hook shim.
 #
 # Reads the agent's hook payload from stdin and forwards it to the local
-# daemon, then exits. It never writes to stdout (a hook's stdout can be parsed
-# as a decision) and always exits 0 so a stopped daemon can never break an
+# service, then exits. It never writes to stdout (a hook's stdout can be parsed
+# as a decision) and always exits 0 so a stopped service can never break an
 # agent run.
 #
 #   agentring-hook.sh --source codex
 #
-# Override the daemon port with AGENTRING_PORT.
+# Override the local service port with AGENTRING_PORT.
 
 SRC=default
 if [ "$1" = "--source" ] && [ -n "$2" ]; then

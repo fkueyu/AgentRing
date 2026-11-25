@@ -1,4 +1,4 @@
-// DaemonModel.swift — HTTP polling/pushing and the observable app model.
+// AgentRingModel.swift — HTTP polling/pushing and the observable app model.
 
 import AppKit
 import Foundation
@@ -121,7 +121,7 @@ struct Snapshot: Decodable, Sendable {
     let config: RingConfig?
 }
 
-struct DaemonHealth: Decodable, Sendable {
+struct ServiceHealth: Decodable, Sendable {
     let version: String?
     let lanFrames: Int?
     let lanLastFrameAt: Double?
@@ -132,22 +132,22 @@ struct DaemonHealth: Decodable, Sendable {
     let streamLastFrameFrom: String?
 }
 
-struct EffectOption: Decodable, Identifiable, Sendable, Equatable {
+struct EffectOption: Codable, Identifiable, Sendable, Equatable {
     let id: String
     let label: String
     /// One-line explanation shown in the effect preview card.
     var hint: String? = nil
     /// Palette kind (`state`, `source`, `ramp`, `hue`, `mono`). Effect options
-    /// leave this nil; the daemon decides how a palette is drawn.
+    /// leave this nil; the service decides how a palette is drawn.
     var kind: String? = nil
     /// One-line palette description shown under the tile grid.
     var blurb: String? = nil
-    /// Palette swatch stops; effect options leave this nil. The daemon keeps
+    /// Palette swatch stops; effect options leave this nil. The service keeps
     /// the colours so the app tiles and the rendered LEDs cannot drift.
     var colors: [String]? = nil
 }
 
-struct EffectGroup: Decodable, Sendable, Equatable {
+struct EffectGroup: Codable, Sendable, Equatable {
     let defaultEffect: String
     let options: [EffectOption]
 
@@ -157,13 +157,13 @@ struct EffectGroup: Decodable, Sendable, Equatable {
     }
 }
 
-/// Effect metadata comes from the daemon's `/capabilities` endpoint so the app
+/// Effect metadata comes from the service's `/capabilities` endpoint so the app
 /// does not maintain a second option list. The fallback only matters while the
-/// daemon is unreachable.
-struct Capabilities: Decodable, Sendable, Equatable {
+/// service is unreachable.
+struct Capabilities: Codable, Sendable, Equatable {
     let version: Int
     let standby: EffectGroup
-    /// Optional so an app built against a newer daemon still decodes an older
+    /// Optional so an app built against a newer service still decodes an older
     /// `/capabilities` payload; the fallback covers that case.
     let accents: EffectGroup?
     let standbyPalettes: EffectGroup?
@@ -229,7 +229,7 @@ struct Capabilities: Decodable, Sendable, Equatable {
 // MARK: - Source detection
 
 /// Install and bridge status for one agent tool, as reported by `/sources`.
-/// Detection is advisory: the daemon reads the tool's manifests and app bundle,
+/// Detection is advisory: the service reads the tool's manifests and app bundle,
 /// it never installs or edits anything.
 struct SourceEntry: Decodable, Equatable, Identifiable, Sendable {
     let id: String
@@ -251,11 +251,11 @@ struct SourceEntry: Decodable, Equatable, Identifiable, Sendable {
         let detail: String?
         /// The installer command shown for manual use.
         let command: String?
-        /// True when the daemon can run an AgentRing-owned installer itself.
+        /// True when the service can run an AgentRing-owned installer itself.
         let installable: Bool?
     }
 
-    /// Before the first report (or while the daemon is offline) the page still
+    /// Before the first report (or while the service is offline) the page still
     /// lists the known agents, without claiming a status.
     static func unknown(_ id: String) -> SourceEntry {
         SourceEntry(id: id, detected: false, install: nil, bridge: nil, error: nil)
@@ -270,7 +270,7 @@ struct SourceReport: Decodable, Equatable, Sendable {
 // MARK: - Model
 
 @MainActor
-final class DaemonModel: ObservableObject {
+final class AgentRingModel: ObservableObject {
     @Published private(set) var agents: [Agent] = []
     @Published private(set) var connected = false
     @Published private(set) var config = RingConfig.fallback
@@ -281,9 +281,9 @@ final class DaemonModel: ObservableObject {
     @Published private(set) var ringFPS = 0
     @Published private(set) var ringIP = ""
     @Published private(set) var sourceReport: SourceReport?
-    @Published private(set) var daemonVersion = ""
+    @Published private(set) var serviceVersion = ""
 
-    /// Dev-only: point the app at another daemon (e.g. a lab instance on
+    /// Dev-only: point the app at another service (e.g. a lab instance on
     /// 7803) so screenshots do not disturb the live ring.
     let base: URL = {
         if let raw = ProcessInfo.processInfo.environment["AGENTRING_BASE"],
@@ -302,7 +302,7 @@ final class DaemonModel: ObservableObject {
     private var lastHealthAt: Double = 0
     private var lastHealthSource: Bool?
     /// While the user is editing a control, polling must not snap the value back
-    /// to the daemon's older copy.
+    /// to the service's older copy.
     private var editingConfig = false
 
     init() {
@@ -353,7 +353,7 @@ final class DaemonModel: ObservableObject {
     }
 
     /// `/state` is polled often and no longer carries the config; fetch it when
-    /// the daemon (re)connects or after an edit.
+    /// the service (re)connects or after an edit.
     /// `/health` tells us whether the ESP32 is actually fetching frames. The app
     /// preview itself also calls `/frame`, so only LAN frames count.
     func refreshHealth() async {
@@ -361,7 +361,7 @@ final class DaemonModel: ObservableObject {
         request.timeoutInterval = 1.5
         request.cachePolicy = .reloadIgnoringLocalCacheData
         guard let (data, _) = try? await AgentRingSession.shared.data(for: request),
-              let health = try? JSONDecoder().decode(DaemonHealth.self, from: data) else {
+              let health = try? JSONDecoder().decode(ServiceHealth.self, from: data) else {
             if ringConnected { ringConnected = false }
             if ringFPS != 0 { ringFPS = 0 }
             if !ringIP.isEmpty { ringIP = "" }
@@ -371,8 +371,8 @@ final class DaemonModel: ObservableObject {
             return
         }
 
-        if daemonVersion != (health.version ?? "") {
-            daemonVersion = health.version ?? ""
+        if serviceVersion != (health.version ?? "") {
+            serviceVersion = health.version ?? ""
         }
 
         let now = Date().timeIntervalSince1970 * 1000
@@ -405,7 +405,7 @@ final class DaemonModel: ObservableObject {
         lastHealthAt = now
     }
 
-    /// Fetch the daemon-owned effect catalogue after connecting. A failed fetch
+    /// Fetch the service-owned effect catalogue after connecting. A failed fetch
     /// keeps the offline fallback, so the settings still render.
     func loadCapabilities() async {
         var request = URLRequest(url: base.appendingPathComponent("capabilities"))
@@ -478,7 +478,7 @@ final class DaemonModel: ObservableObject {
 
         guard let (data, _) = try? await AgentRingSession.shared.data(for: request),
               let reply = try? JSONDecoder().decode(Reply.self, from: data) else {
-            return L10n.text("无法连接守护进程")
+            return L10n.text("无法连接本地服务")
         }
         if reply.ok {
             if let report = reply.report {
@@ -630,7 +630,7 @@ final class DaemonModel: ObservableObject {
     }
 
     /// Apply a local edit immediately (the preview reacts at once) and push it
-    /// to the daemon after the user stops dragging.
+    /// to the service after the user stops dragging.
     func updateConfig(_ mutate: (inout RingConfig) -> Void) {
         var next = config
         mutate(&next)
@@ -686,18 +686,12 @@ final class DaemonModel: ObservableObject {
         }
     }
 
-    func restartDaemon() {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
-        process.arguments = ["kickstart", "-k", "gui/\(getuid())/com.agentring.daemon"]
-        try? process.run()
+    func restartService() {
         Task {
-            try? await Task.sleep(nanoseconds: 900_000_000)
+            await AgentRingService.shared.restart()
+            try? await Task.sleep(nanoseconds: 700_000_000)
             await refresh()
         }
     }
 
-    func openInBrowser() {
-        NSWorkspace.shared.open(base)
-    }
 }

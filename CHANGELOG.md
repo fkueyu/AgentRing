@@ -8,10 +8,10 @@ All notable changes are documented here. The format follows
 
 ### Added
 
-- `AgentRingCore`, a Swift 6 port of the daemon state model. The first slices
+- `AgentRingCore`, a Swift 6 port of the service state model. The first slices
   are the per-session state machine (done hold, stale fallback, session-end
   grace, out-of-order guards, persistence), the v3 `RingConfig` with the
-  daemon's ranges/defaults/colour fallbacks, and the 72-byte frame renderer
+  service's ranges/defaults/colour fallbacks, and the 72-byte frame renderer
   (layout, accent palettes, per-state effects, standby, gamma/night and power).
 - Hardware photos of the assembled 24-LED ring and the PCB dimensions under
   `hardware/photos/`, linked from both hardware guides and used on the website.
@@ -19,12 +19,18 @@ All notable changes are documented here. The format follows
   SHA-256 manifest under the website's `/agentring/firmware/` path.
 - An Xcode App Store target (`macos/AgentRing.xcodeproj`) with App Sandbox,
   network/USB entitlements, Hardened Runtime, a privacy manifest, an asset
-  catalog and the AppIcon. This is build scaffolding: the self-contained Swift
-  daemon and USB firmware flasher are still being ported, so do not submit it
-  yet. The existing `build.sh` direct-download build is unchanged.
+  catalog and the AppIcon. The self-contained service now runs in-process;
+  USB firmware flashing, sandboxed source setup, signing and TestFlight are
+  still pending, so do not submit it yet.
+- The app now hosts the HTTP API (7801), TCP frame stream (7802), Bonjour
+  advertisement, config/state persistence and source detection itself. The
+  code and runtime no longer depend on a Node daemon or launchd job.
 
 ### Changed
 
+- Removed the external Node daemon, its launchd installer, `daemon.log` and the
+  browser preview. The app starts and supervises its embedded service; the
+  Sources page now detects hooks but does not run installers from the sandbox.
 - The macOS app, `AgentRingCore` and the Xcode App Store target now use the
   Swift 6 language mode.
 - Documentation is now bilingual: the root README, every guide under `docs/`,
@@ -40,7 +46,7 @@ A bilingual interface and a more comfortable sidebar header.
 
 - The app interface can switch between Simplified Chinese and English in
   **通用 → 语言**, or follow the system language. The choice applies immediately
-  and is saved per user; it does not affect the daemon or the ring protocol.
+  and is saved per user; it does not affect the service or the ring protocol.
 
 ### Fixed
 
@@ -57,25 +63,25 @@ effect previews that mirror to the physical ring.
 - The Sources page is its own sidebar section (⌘3): it detects whether
   DeepSeek Harness / Codex / Claude Code are installed, and whether AgentRing is
   connected (a DSH profile plugin, a Codex / Claude hooks file). Missing hooks
-  can be installed with one click: the daemon runs AgentRing's own installer
+  can be installed with one click: the service runs AgentRing's own installer
   (`scripts/install-codex-hooks.mjs`, new
   `scripts/install-claude-hooks.mjs`), which merges into the tool's config,
   keeps existing hooks and writes a timestamped backup. The Claude installer
   includes `StopFailure`, so failed turns reach the red error state. The command is still
   shown for manual use, and DSH's package-manager command stays copy-only. New
   agents are added by registering one probe and, optionally, one installer in
-  `daemon/src/sources.mjs`.
+  `macos/Sources/AgentRing/EmbeddedService.swift`.
 - The state table previews the selected state/effect in the left ring rail and
-  on the physical ring through the daemon's preview override. Each effect option
+  on the physical ring through the service's preview override. Each effect option
   carries a one-line hint, and the done/stale timing controls use steppers
   instead of tick-marked sliders.
 - Dev-only screenshot hooks: `AGENTRING_WINDOW_HEIGHT` fits a long page into one
-  capture, and `AGENTRING_BASE` points the app at a lab daemon so the live ring
+  capture, and `AGENTRING_BASE` points the app at a lab service so the live ring
   is untouched.
 
 ### Changed
 
-- Effect previews in 灯光 → 状态 now mirror to the physical ring. The daemon
+- Effect previews in 灯光 → 状态 now mirror to the physical ring. The service
   holds a temporary preview override (`POST /preview`) that `/frame` and the TCP
   stream serve; the app refreshes its 45 s TTL every 15 s while auditioning and
   `DELETE`s it when the preview closes, the section changes or the window goes
@@ -120,7 +126,7 @@ effect previews that mirror to the physical ring.
   motion speed. The old global `motion.tempo` is removed; a v1 config seeds the
   per-state values from it once.
 - The macOS settings window is now a 920×680 sidebar app with a calm neutral
-  palette, a vector brand mark, live daemon/ring status in the sidebar and a
+  palette, a vector brand mark, live macos/AgentRingCore/ring status in the sidebar and a
   hidden title bar that keeps the chrome seamless in light and dark mode.
   Keyboard shortcuts (⌘1–⌘4) switch pages.
 - The Lights page is a lighting studio instead of a ten-section scrolling form:
@@ -143,7 +149,7 @@ effect previews that mirror to the physical ring.
   are migrated on load by following the result that was actually visible
   (rainbow → rainbow; a gradient built from a curated theme → that ramp;
   otherwise the state/source palette that was in use). The file is rewritten in
-  place once on the next daemon start.
+  place once on the next service start.
 
 ### Fixed
 
@@ -180,9 +186,9 @@ effect previews that mirror to the physical ring.
   segments, and one or two on small segments.
 - The preview, `/state`, `/config` and all mutations are loopback-only; only
   `/frame` and `/health` are reachable from the LAN.
-- Config reset is daemon-owned (`POST /config/reset`), so the app no longer
+- Config reset is service-owned (`POST /config/reset`), so the app no longer
   overwrites the full source palette with its offline fallback.
-- Effect IDs, labels and defaults now come from `daemon/src/effects.mjs`; the
+- Effect IDs, labels and defaults now come from `macos/AgentRingCore/Sources/AgentRingCore/RingConfig.swift`; the
   app fetches them through `GET /capabilities` instead of duplicating pickers
   and labels in Swift.
 - Added HTTP integration tests for local/LAN route access, `/config/reset`,
@@ -215,13 +221,13 @@ effect previews that mirror to the physical ring.
 
 ### Changed
 
-- Repository reorganized into `daemon/`, `macos/`, `packages/dsh-plugin/`,
+- Repository reorganized into `macos/AgentRingCore/`, `macos/`, `packages/dsh-plugin/`,
   `firmware/esp32/`, `scripts/` and `docs/`; the macOS app now builds with SPM.
 - Settings tab renamed from “设置” to “灯光”; unused sources collapse into a
   disclosure group; gamma/stale controls have explanatory captions.
 - `/state` no longer carries the full config; the app fetches `/config` on
   connect, and `/health` is polled for ring liveness.
-- Mutating daemon endpoints are loopback-only and CORS wildcards were removed.
+- Mutating service endpoints are loopback-only and CORS wildcards were removed.
 
 ### Fixed
 
@@ -230,7 +236,7 @@ effect previews that mirror to the physical ring.
 - mDNS resolution picks a same-subnet IPv4 instead of `0.0.0.0` or a Tailscale
   address on multi-interface Macs.
 - A failed `/frame` request drops the stale keep-alive client, so the ring
-  recovers after a daemon restart.
+  recovers after a service restart.
 - Stale sessions now degrade after `staleMinutes`; `waiting` is exempt.
 - An errored turn stays red until the next turn instead of turning green.
 - Split layouts distribute leftover LEDs evenly (5 agents: 4/4/4/4/3).
@@ -239,5 +245,5 @@ effect previews that mirror to the physical ring.
 
 ## [0.1.0] - 2026-11-23
 
-Initial local prototype: state daemon, 24-LED renderer, preview page, Codex hooks,
+Initial local prototype: state service, 24-LED renderer, preview page, Codex hooks,
 DSH Host plugin, native SwiftUI menu-bar app and ESP32-C3 firmware.

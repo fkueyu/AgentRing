@@ -2,14 +2,14 @@
 
 [中文](installation.zh.md) · [English](installation.md)
 
-AgentRing has four pieces. You can install only the first one and use the
-browser preview, but the ring needs all four.
+AgentRing has three moving parts: the macOS app (which hosts the local service),
+the agent integrations, and the ESP32-C3 ring. There is no separate Node daemon
+and no launchd helper.
 
 | Component | Runs on | Purpose |
 |---|---|---|
-| `agentringd` daemon | Mac | State machine, renderer, HTTP API and frame stream |
-| AgentRing.app | Mac | Menu-bar status, settings and preview |
-| Agent integrations | Mac | Report agent activity to the daemon |
+| AgentRing.app | Mac | Menu-bar UI, embedded HTTP/TCP service, renderer, settings and preview |
+| Agent integrations | Mac | Report agent activity to `127.0.0.1:7801` |
 | ESP32-C3 ring | LAN | The physical 24-LED display |
 
 For daily use see [Using AgentRing](usage.md); for the config and HTTP reference
@@ -17,59 +17,24 @@ see [Configuration](configuration.md).
 
 ## Requirements
 
-- macOS 14 or newer (daemon, app and hook installers are macOS-specific).
-- Node.js 22+ (`node --version`).
-- Xcode command line tools for `swift build`.
+- macOS 14 or newer.
+- Xcode 27 / Swift 6 and the Xcode command line tools for the app build.
 - Python 3 with Pillow for the app icon (`python3 -m pip install pillow`).
 - For firmware: Arduino IDE 2.x with **esp32 by Espressif 3.x**, or an
   `arduino-cli` with the same core.
 - Hardware: ESP32-C3 board, 24 × WS2812B ring, 5 V supply, wiring as described in
   [Hardware](hardware.md).
 
-Optional: DeepSeek Harness, ChatGPT/Codex and Claude Code for agent reporting.
+Node.js 22+ is **not** required to run AgentRing. It is only used by the optional
+Codex / Claude hook installers and the DSH plugin tests.
 
 ```sh
 git clone <repo-url> AgentRing
 cd AgentRing
-node --version        # v22+
-npm test              # daemon + DSH plugin tests, no dependencies to install
+swift test --package-path macos/AgentRingCore
 ```
 
-## 1. Start the daemon
-
-Foreground, for a first look:
-
-```sh
-npm start             # http://127.0.0.1:7801
-curl -s http://127.0.0.1:7801/health
-```
-
-Background (recommended), via a user LaunchAgent:
-
-```sh
-node scripts/install-daemon.mjs
-# logs: ~/.agentring/daemon.log
-```
-
-`/health` returns the daemon version, session count, ring stream counters and
-the active preview (if any). The browser preview is at
-`http://127.0.0.1:7801/` and shows the same bytes the ring receives.
-
-The daemon and the hook installers share `~/.agentring/`:
-
-| Path | Purpose |
-|---|---|
-| `config.json` | Display/layout/motion/source configuration (v3) |
-| `state.json` | Last sessions, restored after a restart |
-| `daemon.log` | launchd stdout/stderr, capped at 10 MB on startup |
-| `hook.sh` / `hook.log` | Shared hook shim installed by the Codex/Claude installers |
-
-The daemon binds `0.0.0.0:7801` (HTTP) and `0.0.0.0:7802` (raw frames). Only
-`/frame`, `/health` and the 7802 stream are reachable from the LAN; `/state`, `/config`, `/sources`, preview mutations and
-all writes are loopback-only. There is no authentication or TLS, so keep the
-ports inside a trusted network. See [SECURITY.md](../SECURITY.md).
-
-## 2. Build and install the macOS app
+## 1. Build and run the app
 
 ```sh
 ./macos/build.sh
@@ -77,15 +42,13 @@ cp -R dist/AgentRing.app /Applications/
 open /Applications/AgentRing.app
 ```
 
-`build.sh` compiles the Swift Package, writes `Info.plist` (version from
-`VERSION`), generates the icon and ad-hoc signs the bundle. The app is a
-menu-bar utility (`LSUIElement`), so it has no Dock icon.
+The app is a menu-bar utility (`LSUIElement`), so it has no Dock icon. It starts
+the embedded service on launch:
 
-Keep it running across logins (optional but recommended):
-
-```sh
-node scripts/install-app.mjs
-```
+- HTTP API on `127.0.0.1:7801` (loopback only)
+- raw frame stream on `0.0.0.0:7802` (LAN; the ring connects here)
+- Bonjour advertisement `_agentring._tcp` so the ring can find the Mac
+- config/state persistence and the 72-byte frame renderer
 
 If the menu-bar icon is hidden, allow AgentRing in macOS **System Settings → Menu
 Bar** and in menu-bar managers such as Thaw, Bartender or Ice. The settings
@@ -94,16 +57,41 @@ window opens with `⌘,` or from the menu-bar menu.
 The build is ad-hoc signed. That is fine for a locally built app; distributing a
 binary to other Macs needs Developer ID signing and notarization.
 
-Verify: the sidebar shows “Daemon connected”, and **Preview** draws the ring. The
-version is shown at the bottom of the sidebar and in **General → About** (app and
-daemon versions separately).
+Verify the service:
 
-## 3. Connect agents
+```sh
+curl -s http://127.0.0.1:7801/health | python3 -m json.tool
+# ok: true, sessions, frames, streamClients, streamFrames
+```
+
+The app's sidebar should show **Service connected**; **General** shows the same
+service and ring state.
+
+### Config and state
+
+The embedded service uses `~/.agentring/` when it already exists (the legacy
+location), otherwise `~/Library/Application Support/AgentRing/`:
+
+| Path | Purpose |
+|---|---|
+| `config.json` | Display/layout/motion/source configuration (v3) |
+| `state.json` | Last sessions, restored after a restart |
+| `hook.sh` / `hook.log` | Shared hook shim installed by the Codex/Claude installers |
+
+There is no `daemon.log` anymore. Use **Console.app** or the app's terminal
+output for service logs.
+
+The HTTP server accepts loopback clients only; the raw TCP stream is reachable
+from the LAN. There is no authentication or TLS, so keep port 7802 inside a
+trusted network. See [SECURITY.md](../SECURITY.md).
+
+## 2. Connect agents
 
 ![Sources page](images/settings-sources.png)
 
-Open the **Sources** page. It detects installed tools and their AgentRing bridge,
-and can install the bridge for Codex and Claude Code with one click.
+Open the **Sources** page. It detects installed tools and reads whether the
+AgentRing bridge is present. Hook installation is currently a repo command; the
+app does not run installers from its sandbox.
 
 ### DeepSeek Harness
 
@@ -114,34 +102,28 @@ dsh plugin --profile desktop add "$PWD/packages/dsh-plugin"
 ```
 
 Restart DSH, or toggle the bundle off/on in **Plugins**. The Sources page should
-report **Wired** for DeepSeek Harness. Events can be verified with:
+report **Wired** for DeepSeek Harness. Verify the event path with:
 
 ```sh
-grep -c 'ingest dsh/' ~/.agentring/daemon.log
+curl -s http://127.0.0.1:7801/state
 ```
 
-Use the profile that your DSH app actually runs (`desktop` for the desktop app);
-the detection page lists every profile that has the bundle.
+Use the profile that your DSH app actually runs (`desktop` for the desktop app).
 
 ### Codex
-
-If ChatGPT/Codex is installed but its hooks are missing, the Sources page shows
-**Not wired** and a **Connect** button. It merges the seven AgentRing hook events into `~/.codex/hooks.json`,
-backs up the file first and leaves other hooks alone. The same command is
-available from a terminal:
 
 ```sh
 npm run install:codex       # node scripts/install-codex-hooks.mjs
 npm run uninstall:codex
 ```
 
-Codex may ask once for hook trust on the next run; approve it. The hooks only
-fire for locally executed tasks — cloud tasks run on the remote side and never
-call local hooks.
+The installer copies the shared shim to `~/.agentring/hook.sh`, merges the seven
+AgentRing hook events into `~/.codex/hooks.json`, backs up the file first and
+leaves other hooks alone. Codex may ask once for hook trust on the next run;
+approve it. The hooks only fire for locally executed tasks; cloud tasks run on
+the remote side and never call local hooks.
 
 ### Claude Code
-
-Claude Code uses the same hook payload shape, with its own settings file:
 
 ```sh
 npm run install:claude      # node scripts/install-claude-hooks.mjs
@@ -150,8 +132,7 @@ npm run uninstall:claude
 
 The installer merges into `~/.claude/settings.json`, keeps existing hooks
 (including other integrations such as CodeIsland), writes a timestamped backup
-and is idempotent. The Sources page offers the same action as **Connect**. Claude
-Code may ask once to trust the new hooks.
+and is idempotent. Claude Code may ask once to trust the new hooks.
 
 Claude Code reports start/running/waiting/done and failed turns through
 `StopFailure`, so the red error state works for Claude sessions too.
@@ -173,7 +154,7 @@ a switch on the Sources page; an unknown source still renders with the default
 colour. Events are loopback-only, so the adapter must run on the same Mac. See
 [Configuration](configuration.md#configuration-groups).
 
-## 4. Build and provision the ring
+## 3. Build and provision the ring
 
 Wire the board and ring as described in [Hardware](hardware.md): ring DIN to
 **GPIO10**, common ground, 5 V for the ring, 330 Ω in series and a level shifter
@@ -202,7 +183,7 @@ info            LED pin/count, frame interval, Wi-Fi state, portal URL
 reboot
 ```
 
-The ring discovers the daemon over mDNS (`_agentring._tcp`) and picks a
+The ring discovers the service over mDNS (`_agentring._tcp`) and picks a
 same-subnet IPv4. If discovery is unreliable, set a static address:
 
 ```c
@@ -220,57 +201,52 @@ curl -s http://127.0.0.1:7801/health | python3 -m json.tool
 
 The app's **General → Connection** card shows the ring IP and fps.
 
-## 5. Verification checklist
+## 4. Verification checklist
 
 - [ ] `curl /health` reports `ok: true`, a version and a growing `streamFrames`.
-- [ ] The sidebar shows “Daemon connected” and “Ring online”.
+- [ ] The sidebar shows **Service connected** and **Ring online**.
 - [ ] **Sources** shows at least one **Wired** for the agents you use.
 - [ ] **Preview** lists sessions and the ring shows their colours/motion.
 - [ ] **Lighting → States** previews an effect on both the screen and the physical ring.
 - [ ] The menu-bar item shows the active count and attention icons.
 
-## 6. Upgrade
+## 5. Upgrade
 
 ```sh
 git pull
-npm run version:check
-npm test
+swift test --package-path macos/AgentRingCore
 ./macos/build.sh
-cp -R dist/AgentRing.app /Applications/       # quit the app first
-node scripts/install-app.mjs                  # restart the LaunchAgent
-launchctl kickstart -k gui/$(id -u)/com.agentring.daemon
+# quit AgentRing first
+cp -R dist/AgentRing.app /Applications/
+open /Applications/AgentRing.app
 ```
 
-Config v2 (AgentRing 0.2.x) is migrated to v3 automatically on the next daemon
-start and rewritten in place; the old theme/colour-mode fields are dropped and
-the visible look is preserved. Back up `~/.agentring/config.json` before a
-cross-minor upgrade if you have custom colours. Hook installs and the DSH plugin
-are independent of the daemon version; restart DSH if you updated the plugin.
+There is no daemon to restart; quitting and reopening the app restarts the
+embedded service. Hooks and the DSH plugin are independent of the app build;
+restart DSH if you updated the plugin. Back up `~/.agentring/config.json` before
+a cross-minor upgrade if you have custom colours.
 
-## 7. Uninstall
+## 6. Uninstall
 
 ```sh
 node scripts/install-claude-hooks.mjs --uninstall    # if installed
 node scripts/install-codex-hooks.mjs --uninstall     # if installed
-node scripts/install-app.mjs --uninstall
-node scripts/install-daemon.mjs --uninstall
 rm -rf /Applications/AgentRing.app
-rm -rf ~/.agentring                                  # config, state, logs, hook shim
+rm -rf ~/.agentring                                  # config, state, hook shim
 ```
 
-Remove the DSH bundle from **Plugins** (or `dsh plugin --profile desktop remove
-@local/agentring-dsh`). To decommission the ring, run `wifi clear` over serial
-and reflash or erase the board.
+Quit the app first. Removing `~/Library/Application Support/AgentRing/` is only
+needed if that path was used instead of `~/.agentring/`.
 
-## 8. Troubleshooting
+## Troubleshooting
 
-| Symptom | Check |
-|---|---|
-| Daemon not running | `launchctl print gui/$(id -u)/com.agentring.daemon` and `tail -50 ~/.agentring/daemon.log` |
-| App shows “Daemon offline” | `curl http://127.0.0.1:7801/health`; another process may own 7801 |
-| Ring dark | 5 V supply, common ground, GPIO10, 330 Ω, `info` over serial |
-| Ring shows the blue offline pattern | `/health` `streamClients` should be 1; allow TCP 7802 and mDNS through the Mac firewall; ring and Mac on the same subnet |
-| Codex/Claude shows Not wired after install | Re-run detection; confirm the hooks file contains `.agentring/hook.sh`; check the tool's hook-trust prompt |
-| Hooks fire but the ring stays idle | `tail ~/.agentring/hook.log` for the shim log and HTTP status; ensure the daemon is listening on 7801 |
-| Gatekeeper blocks the app | Right-click → Open, or `xattr -dr com.apple.quarantine /Applications/AgentRing.app` |
-| Ring stuck on a preview | Close the settings window or wait 45 s; `curl -X DELETE http://127.0.0.1:7801/preview` |
+- **Service offline in the app**: another process may hold 7801/7802. Check with
+  `lsof -nP -iTCP:7801 -sTCP:LISTEN` and `lsof -nP -iTCP:7802 -sTCP:LISTEN`;
+  quit the other app or the old daemon.
+- **Ring online but no sessions**: test `/ingest` with the curl above, then check
+  the source adapter. The service is local to the app process.
+- **Ring not discovered**: confirm `dns-sd -B _agentring._tcp local.` sees
+  `AgentRing`; allow local network access for the app; or set `AGENTRING_HOST`.
+- **Hooks not firing**: check `~/.agentring/hook.log`; Codex may need hook trust.
+- **Logs**: run the app from a terminal to see `NSLog` output, or use Console.app
+  and filter by `AgentRing`.

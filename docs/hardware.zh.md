@@ -2,7 +2,7 @@
 
 [中文](hardware.zh.md) · [English](hardware.md)
 
-完整的部署流程（守护进程、App、hook、配网和验收）见[部署指南](installation.zh.md)。
+完整的部署流程（App、内嵌服务、hook、配网和验收）见[部署指南](installation.zh.md)。
 
 ## 照片
 
@@ -91,7 +91,7 @@ FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=huge_app"
 | 配网页面没有弹出 | 连到 `AgentRing-XXXX`，手动打开 `http://192.168.4.1/` |
 | 烧录找不到板子 | 重插 USB；换数据线；检查 `/dev/cu.usbmodem*` |
 | 颜色看起来是红绿互换的 | 确认 RGB → GRB 转换；代码对 WS2812B 用的是 GRB |
-| 守护进程重启后灯环卡住 | 固件会因一次短读断开帧流并自动重连；在 `/health` 里确认 `streamClients=1` 且 `streamFrames` 在增长 |
+| 服务重启后灯环卡住 | 固件会因一次短读断开帧流并自动重连；在 `/health` 里确认 `streamClients=1` 且 `streamFrames` 在增长 |
 | 灯环卡顿或闪烁 | 先确认 `streamClients=1`、`streamFrames` ≈30/s；帧流稳定的情况下，检查 5 V 电源/地、330 Ω 数据电阻和电平转换，也可以调低 `currentLimitMa` |
 
 ## 外壳

@@ -8,7 +8,7 @@
 
 ## Verification
 
-- [ ] `npm test` (daemon + DSH plugin tests)
+- [ ] `npm test` (DSH plugin tests)
 - [ ] `swift build -c release --package-path macos`
 - [ ] Firmware compiles with the documented FQBN (if firmware changed)
 - [ ] Manual app pass through 预览 / 灯光 / 来源 / 通用

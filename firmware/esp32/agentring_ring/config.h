@@ -13,10 +13,10 @@
 #define AP_SSID_PREFIX "AgentRing"
 #define AP_PASSWORD ""
 
-// Mac 的地址。留空则用 mDNS 自动发现局域网里的 AgentRing daemon
+// Mac 的地址。留空则用 mDNS 自动发现局域网里的 AgentRing service
 // （服务类型 _agentring._tcp）。发现失败时才回退到这里的静态 IP。
 #define AGENTRING_HOST ""
-// Daemon TCP frame stream (72-byte RGB frames over one connection).
+// Service TCP frame stream (72-byte RGB frames over one connection).
 #define AGENTRING_STREAM_PORT 7802
 
 // ---- 硬件 ----

@@ -2,7 +2,7 @@
 
 [中文](README.zh.md) · [English](README.md)
 
-本地小调试工具，不属于 daemon 运行时。
+本地小调试工具，不属于 service 运行时。
 
 | 工具 | 用途 |
 |---|---|

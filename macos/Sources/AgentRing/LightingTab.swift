@@ -6,13 +6,13 @@
 // looks like (状态). Colour and motion live together in 状态 — one accent
 // palette, then one row per state with its effect and speed — so the two never
 // have to be cross-referenced across pages. Every edit goes through
-// DaemonModel, so the preview and the hardware stay in sync.
+// AgentRingModel, so the preview and the hardware stay in sync.
 
 import AppKit
 import SwiftUI
 
 struct LightingTab: View {
-    @EnvironmentObject var model: DaemonModel
+    @EnvironmentObject var model: AgentRingModel
     @State var section: LightingSection
     /// A synthetic state/effect shown in the rail while an effect is being
     /// auditioned; nil means the rail follows the live ring.
@@ -121,7 +121,7 @@ struct LightingTab: View {
                 if !window.isVisible { clearPreview() }
             }
         }
-        // Keep the daemon's temporary preview alive while it is on screen, and
+        // Keep the service's temporary preview alive while it is on screen, and
         // post it immediately when the selection changes.
         .task(id: preview) {
             guard let preview else { return }
@@ -157,7 +157,7 @@ struct LightingTab: View {
         clearPreview()
     }
 
-    /// Drop the local preview and tell the daemon to restore the live frame.
+    /// Drop the local preview and tell the service to restore the live frame.
     private func clearPreview() {
         guard preview != nil else { return }
         preview = nil
@@ -494,7 +494,7 @@ struct LightingTab: View {
     }
 
     private var ringStatusText: String {
-        guard model.connected else { return L10n.text("守护进程离线") }
+        guard model.connected else { return L10n.text("本地服务离线") }
         guard model.ringConnected else { return L10n.text("灯环未连接") }
         return L10n.ringStatus(model.ringFPS)
     }
@@ -505,7 +505,7 @@ struct LightingTab: View {
     }
 
     private var liveStatusText: String {
-        guard model.connected else { return L10n.text("守护进程未连接") }
+        guard model.connected else { return L10n.text("本地服务未连接") }
         guard model.ringConnected else { return L10n.text("灯环未连接 · 预览仍可用") }
         return L10n.ringStatus(model.ringFPS, synced: true)
     }
@@ -513,7 +513,7 @@ struct LightingTab: View {
     var nightActive: Bool {
         let night = model.config.display.nightMode
         guard night.enabled else { return false }
-        // The daemon treats an empty window (start == end) as disabled.
+        // The service treats an empty window (start == end) as disabled.
         guard night.startMinute != night.endMinute else { return false }
         let parts = Calendar.current.dateComponents([.hour, .minute], from: now)
         let minute = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)

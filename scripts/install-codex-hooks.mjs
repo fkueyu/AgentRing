@@ -13,7 +13,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const SOURCE_SHIM = path.join(HERE, '..', 'daemon', 'bin', 'agentring-hook.sh')
+const SOURCE_SHIM = path.join(HERE, 'agentring-hook.sh')
 // Agents run hooks through a shell, so the installed path must not contain
 // spaces (the repository may live under one). Install a copy to a stable,
 // space-free location and point every hook at that.

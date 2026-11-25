@@ -3,7 +3,7 @@
 import SwiftUI
 
 /// The settings window's title doubles as its identity for the lighting page,
-/// which must drop a daemon preview when the window goes away.
+/// which must drop a service preview when the window goes away.
 enum SettingsWindow {
     static let title = "AgentRing 设置"
 }
@@ -11,7 +11,7 @@ enum SettingsWindow {
 @main
 struct AgentRingApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var model = DaemonModel()
+    @StateObject private var model = AgentRingModel()
     @AppStorage("appLanguage") private var appLanguage = AppLanguage.system.rawValue
 
     private var locale: Locale {
@@ -70,6 +70,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // The HTTP API and the TCP frame stream live in this process. Start
+        // them before any view starts polling; no launchd job or Node process.
+        Task {
+            do {
+                try await AgentRingService.shared.start()
+            } catch {
+                NSLog("AgentRing service failed to start: \(error.localizedDescription)")
+            }
+        }
+
         // Follow the system appearance (HIG). A dev-only override exists so the
         // UI can be reviewed in both modes.
         if let forced = ProcessInfo.processInfo.environment["AGENTRING_APPEARANCE"] {
@@ -91,6 +101,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
     }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        Task { await AgentRingService.shared.stop() }
+    }
 }
 
 struct SettingsCommand: View {
@@ -106,7 +120,7 @@ struct SettingsCommand: View {
 }
 
 struct MenuContent: View {
-    @EnvironmentObject private var model: DaemonModel
+    @EnvironmentObject private var model: AgentRingModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -150,14 +164,9 @@ struct MenuContent: View {
         Divider()
 
         Button {
-            model.restartDaemon()
+            model.restartService()
         } label: {
-            Label("重启守护进程", systemImage: "arrow.clockwise")
-        }
-        Button {
-            model.openInBrowser()
-        } label: {
-            Label("打开网页预览", systemImage: "safari")
+            Label("重启服务", systemImage: "arrow.clockwise")
         }
 
         Divider()

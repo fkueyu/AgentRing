@@ -1,6 +1,6 @@
 import Foundation
 
-/// The six visible states plus idle. Raw values match the daemon and the
+/// The six visible states plus idle. Raw values match the original implementation and the
 /// persisted state file.
 public enum RingState: String, Codable, Sendable, CaseIterable {
     case thinking
@@ -139,7 +139,7 @@ public struct RingSnapshot: Sendable, Equatable {
     }
 }
 
-/// Plain-JSON form used by `state.json`, kept compatible with the Node daemon.
+/// Plain-JSON form used by `state.json`, kept compatible with the Node implementation.
 public struct StoredAgent: Codable, Sendable, Equatable {
     public var key: String
     public var source: String

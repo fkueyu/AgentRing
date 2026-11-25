@@ -4,9 +4,7 @@
   "private": true,
   "description": "Turn local AI agent activity into a 24-LED WS2812B status ring",
   "scripts": {
-    "start": "node daemon/bin/agentringd.mjs",
-    "test": "node --test daemon/test/*.test.mjs packages/dsh-plugin/test/*.test.mjs",
-    "install:daemon": "node scripts/install-daemon.mjs",
+    "test": "node --test packages/dsh-plugin/test/*.test.mjs",
     "install:app": "node scripts/install-app.mjs",
     "install:codex": "node scripts/install-codex-hooks.mjs",
     "uninstall:codex": "node scripts/install-codex-hooks.mjs --uninstall",

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Per-session state machine, ported from `daemon/src/state.mjs`.
+/// Per-session state machine, carried over from the original Node implementation.
 ///
 /// The store owns one record per live session. Rendering and persistence read
 /// `snapshot()`; the HTTP server will call `ingest()` for every `/ingest` event.

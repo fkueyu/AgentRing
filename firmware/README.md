@@ -15,7 +15,7 @@
 
 - LED data: **GPIO10**
 - Onboard LED: GPIO3 (not driven)
-- Frame format: 72 bytes RGB from the daemon's TCP frame stream (port 7802)
+- Frame format: 72 bytes RGB from the service's TCP frame stream (port 7802)
 - Wi-Fi: NVS credentials + SoftAP/captive-portal provisioning; serial fallback
 
 See [docs/hardware.md](../docs/hardware.md) for wiring, power, build and flash

@@ -1,7 +1,7 @@
 // AgentRing 固件：ESP32-C3 + 24 颗 WS2812B
 //
-// 只做一件事：拉取电脑上 daemon 的 /frame（72 字节 RGB），转成 GRB 推给灯环。
-// 布局、配色、亮度、gamma 都在电脑侧计算（见 daemon/src/frame.mjs），
+// 只做一件事：拉取电脑上 AgentRing 服务的 /frame（72 字节 RGB），转成 GRB 推给灯环。
+// 布局、配色、亮度、gamma 都在电脑侧计算（见 macos/AgentRingCore/Sources/AgentRingCore/FrameRenderer.swift），
 // 所以换配色或动效不用重新烧录。
 //
 // Wi-Fi 不写死在代码里：

@@ -4,9 +4,9 @@
 
 | Document | What it covers |
 |---|---|
-| [Installation](installation.md) | Requirements, daemon/app/firmware deployment, agent hookup, upgrade, uninstall and troubleshooting |
+| [Installation](installation.md) | Requirements, macos/AgentRingCore/app/firmware deployment, agent hookup, upgrade, uninstall and troubleshooting |
 | [Usage](usage.md) | Menu bar, the four pages, states and colours, previews, sources, shortcuts and FAQ |
-| [Architecture](architecture.md) | Components, data flow, state machine, rendering, plugin and app design |
+| [Architecture](architecture.md) | Components, data flow, state machine, rendering, embedded service, plugin and app design |
 | [Configuration](configuration.md) | `~/.agentring/config.json`, palettes, effects, HTTP API |
 | [Hardware](hardware.md) | ESP32-C3 wiring, power, provisioning, flashing, troubleshooting |
 | [Development](development.md) | Local setup, tests, build, plugin reload and the release checklist |

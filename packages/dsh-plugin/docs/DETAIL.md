@@ -2,7 +2,7 @@
 
 [中文](DETAIL.zh.md) · [English](DETAIL.md)
 
-Reports the lifecycle of every live DeepSeek Harness agent to the AgentRing daemon so a
+Reports the lifecycle of every live DeepSeek Harness agent to the AgentRing service so a
 24-LED WS2812B ring can show what the machine is doing at a glance.
 
 ## What it reports
@@ -20,7 +20,7 @@ Reports the lifecycle of every live DeepSeek Harness agent to the AgentRing daem
 | `agent/disposed` | — | the session closed and its arc is released |
 
 A heartbeat (`control`) is sent every 30 seconds for live agents so a long, quiet turn is
-not mistaken for a stale one, and so the daemon can reconcile after a restart. All events
+not mistaken for a stale one, and so the service can reconcile after a restart. All events
 share one keep-alive HTTP connection, which also preserves their order.
 
 ### Waterfall interactions
@@ -35,28 +35,30 @@ therefore registered with `prepend` and immediately call `next()`: the ring repo
 
 ## Requirements
 
-The daemon must be listening on `127.0.0.1:7801` (override with the `AGENTRING_PORT`
-environment variable in the Harness process). Start it from the repository:
+The service must be listening on `127.0.0.1:7801` (override with the `AGENTRING_PORT`
+environment variable in the Harness process). Start AgentRing.app; the embedded
+service starts with the app:
 
 ```sh
-node daemon/bin/agentringd.mjs
+open /Applications/AgentRing.app
+curl -s http://127.0.0.1:7801/health
 ```
 
 ## Reconciliation
 
 State changes alone are not enough: a session that already existed when the plugin (or the
-daemon) started would stay invisible until its next transition. Every 30 seconds the plugin
-therefore compares `ctx.agents.list()` with the daemon's `/state`:
+service) started would stay invisible until its next transition. Every 30 seconds the plugin
+therefore compares `ctx.agents.list()` with the service's `/state`:
 
-- a session the daemon does not know is announced with its real state (`thinking` or `idle`);
-- a session the daemon does know only receives a heartbeat, which keeps it from being pruned
+- a session the service does not know is announced with its real state (`thinking` or `idle`);
+- a session the service does know only receives a heartbeat, which keeps it from being pruned
   as idle without changing what the ring shows;
-- after a daemon restart (empty state) every live session is announced again.
+- after a service restart (empty state) every live session is announced again.
 
 ## Limits
 
 - Tool arguments and token streams are not sent; only the tool name and lifecycle state.
 - Events are fire-and-forget with a 400 ms timeout and no retry, so events emitted while the
-  daemon is down are lost (reconciliation restores the session, not the missed detail).
-- The daemon binds `0.0.0.0` so the ESP32 can poll `/frame`; mutating endpoints accept
-  loopback connections only.
+  service is down are lost (reconciliation restores the session, not the missed detail).
+- HTTP binds loopback; the read-only TCP frame stream on 7802 is LAN-visible so the
+  ESP32 can connect. There is no authentication or TLS; use a trusted network.

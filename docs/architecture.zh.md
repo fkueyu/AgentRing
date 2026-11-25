@@ -2,113 +2,154 @@
 
 [中文](architecture.zh.md) · [English](architecture.md)
 
-AgentRing 只做一件事：把本机 agent 的活动变成一个简短、可读的灯光信号。所有设计都在为这条链路足够短、可观测、可测试而优化。
+AgentRing 只做一件事：把本机 agent 活动变成清晰、克制的灯光信号。状态机、渲染器和
+本地 API 都在 macOS App 内，从 agent 事件到灯珠的路径短且只有一个负责方。
 
 ## 组件
 
 | 组件 | 路径 | 职责 |
 |---|---|---|
-| 守护进程 | `daemon/` | 接收事件、维护每个会话的状态、渲染 24 颗 RGB 灯珠、提供 HTTP 服务 |
-| DSH 插件 | `packages/dsh-plugin/` | 把 DeepSeek Harness 的生命周期与工具事件转换为守护进程事件 |
-| Codex hooks | `daemon/bin/agentring-hook.sh` + `scripts/install-codex-hooks.mjs` | 可选的 curl 适配层（默认不安装） |
-| macOS App | `macos/` | 菜单栏入口、预览、会话列表、显示设置、灯环健康状态 |
-| 固件 | `firmware/esp32/agentring_ring/` | Wi-Fi 配网、mDNS 发现、持久 TCP 帧流、WS2812 输出 |
-| 预览 | `daemon/preview/index.html` | 不装 App 也能调试的浏览器回退页面 |
+| Core | `macos/AgentRingCore/` | 状态机、v3 配置、72 字节帧渲染、测试 |
+| 内嵌服务 | `macos/Sources/AgentRing/EmbeddedService.swift` | HTTP 7801、TCP 7802、持久化、Bonjour、预览 |
+| macOS App | `macos/Sources/AgentRing/` | 菜单栏 UI、预览、会话列表、显示设置、灯环状态 |
+| DSH 插件 | `packages/dsh-plugin/` | 把 DeepSeek Harness 事件转换为 `/ingest` 事件 |
+| Hook shim | `scripts/agentring-hook.sh` | 把 Codex / Claude hook 负载转发到 `/ingest` |
+| 固件 | `firmware/esp32/agentring_ring/` | Wi-Fi 配网、mDNS、TCP 帧流、WS2812 输出 |
+
+没有外部 daemon，没有 `daemon/` 目录，也没有 launchd 任务。
 
 ## 数据流
 
 ```text
-DSH plugin ── HTTP POST /ingest ──┐
-Codex hooks ── curl ──────────────┤
-                                  ▼
-                          daemon/src/state.mjs
-                                  │ snapshot
-                                  ▼
-                          daemon/src/frame.mjs
-                                  │ 72 bytes
-              ┌───────────────────┼───────────────────┐
-              ▼                   ▼                   ▼
-        macos app preview     browser preview      ESP32 TCP stream
-        (URLSession 30 fps)   (canvas 20 fps)      (72B @30 fps)
+DSH 插件 ── HTTP POST /ingest ──┐
+Codex/Claude hooks ── curl ─────┤
+                                ▼
+                    AgentRing.app (Swift)
+                    RingStateStore → FrameRenderer
+                          │              │
+                          │              ├─→ App 内预览 /frame
+                          │              └─→ TCP 7802 (72B @30fps) → ESP32-C3
+                          └─→ /state、/config、/sources、/health
 ```
 
-守护进程是唯一的渲染器。App 和固件读取的是同一份 `renderFrame` 字节（App 走 HTTP `/frame`，ESP32 走 TCP 帧流），因此固件改动不会在算法层面与预览产生偏差。App 为屏幕额外加了一层光晕/透明度表现；物理灯带显示的是原始 8 位 RGB。
+App 是唯一渲染器。预览和固件读同一份 `FrameRenderer.render` 字节（App 走 HTTP
+`/frame`，灯环走 TCP 流），所以 UI 改动不会在算法层与物理灯环漂移。预览额外加
+光晕/透明度修饰；灯带收到原始 8-bit RGB。
 
 ## 状态模型
 
-`daemon/src/state.mjs` 只暴露一套很小的词汇：
+`macos/AgentRingCore/Sources/AgentRingCore/RingStateStore.swift` 接受与旧 daemon
+相同的事件词汇：
 
 ```text
 session-start | turn-start | thinking | tool-start | tool-end
 waiting | turn-end | error | session-end | control
 ```
 
-每条记录以 `source:sessionId` 为键（取不到时回退到 cwd），包含 `source`、`sessionId`、`cwd`、`label`、`tool`、`state`、`since`、`updated` 和 `ended`。`snapshot()` 负责应用基于时间的状态迁移：
+记录按 `source:sessionId`（回退 cwd）索引，包含 `source`、`sessionId`、`cwd`、
+`label`、`tool`、`state`、`since`、`updated`、`ended`。`snapshot()` 应用时间转换：
 
-- `done` 在 `doneHoldSeconds` 之后变为 `idle`。
-- 处于工作状态的会话（`thinking` / `tool` / `editing`）若在 `staleMinutes` 内没有任何事件，会静默降级为 `idle`；`waiting` 不在此列，因为权限提示可能合法地等待数小时。
-- `session-end` 会让已结束的记录多保留一小段宽限期，这样桌面 agent 每轮都关闭 hook 会话时，灯环不会闪烁。
+- `done` 在 `doneHoldSeconds`（默认 8 秒）后变 `idle`。
+- 工作状态（`thinking` / `tool` / `editing`）超过 `staleMinutes`（默认 10 分钟）
+  没有事件就降为 `idle`；`waiting` 豁免，因为审批可能等很久。
+- `session-end` 保留一小段宽限，避免桌面 agent 每轮关闭 hook session 时灯环闪烁。
 - 心跳（`control`）只刷新 `updated`，不会创建或复活会话。
 
-灯环的优先级为 `waiting > error > editing > tool > thinking > done > idle`。
+灯环优先级：`waiting > error > editing > tool > thinking > done > idle`。
 
 ## 渲染
 
-`daemon/src/frame.mjs` 是纯函数：输入快照 + 配置 + `now`，输出 `Uint8Array(72)`。
+`macos/AgentRingCore/Sources/AgentRingCore/FrameRenderer.swift` 是纯函数：
+snapshot + config + `now` 进，72 字节 RGB 出。
 
-- **布局**：`split`（等分）把灯环分给最紧急的 N 个会话，`focus`（聚焦）只显示最紧急的一个，`rotate`（轮播）一次只显示一个会话并循环切换。
-- **动效**：`pulse`、`breathe`、`solid`、`comet`（巡游）、`blink`、`flash` 和 `patches`（雨滴）。comet 使用亚灯珠的高斯头部和 smoothstep 尾部，峰值会在灯珠之间平滑滑动，而不是逐颗跳变。
-- **颜色**：一套会话配色决定运行中的外观——身份配色（`state`、`source`）、环绕灯环铺开的精选渐变，或彩虹色轮。等待审批/完成/报错始终保留各自的语义状态色。
-- **功耗**：当估算的 WS2812 电流超过预算时，`currentLimitMa` 会把整帧按比例压暗。
-- **待机**：动效（`dot`、`orbit`、`breathe`）与颜色（`mono` 以及共享的精选渐变和 `rainbow`）是两个独立的维度。orbit 的头部位置带小数偏移，尾部很短；breathe 让相邻的呼吸重叠。只有 mono 会显示取色器。旧的 `rainbow` 模式会迁移为 `orbit` + 彩虹配色。
-- **夜间模式**：在本地时间窗口内按比例降低整帧亮度。
-- **效果预览**：`GET /preview?state=&effect=` 用同一条管线渲染一帧合成的 agent 画面。`POST /preview` 把该 state/effect 安装为临时覆盖（带 TTL，由 App 续期），`/frame` 和 7802 帧流都会输出它，因此物理灯环会同步显示试听效果；`DELETE /preview` 恢复实时快照。预览栏始终读取 `/frame`，所以不会与灯环不一致。
+- **布局**：`split` 按会话分环，`focus` 只显示最紧急的一个，`rotate` 轮流显示。
+- **动效**：`pulse`、`breathe`、`solid`、`comet`（巡游）、`blink`、`flash`、
+  `patches`（雨滴）。巡游用亚 LED 高斯头和 smoothstep 尾巴，光点不是逐格跳。
+- **颜色**：一条 accent 调色板决定运行外观——identity（`state`、`source`）、
+  环形渐变（neon/sunset/mint/aurora/ember）或彩虹色相。等待/完成/报错始终使用
+  语义提醒色。
+- **功耗**：估算电流超过 `currentLimitMa` 时整帧等比缩放。
+- **待机**：动效（`dot`、`orbit`、`breathe`）和颜色（`mono` + 共享渐变 + 彩虹）
+  是两个独立轴。旧的 `rainbow` 待机模式迁移为 `orbit` + rainbow 调色板。
+- **夜间模式**：本地时间窗口内压低亮度。
+- **动效预览**：`GET /preview?state=&effect=` 走同一渲染管线；`POST /preview`
+  安装带 TTL 的临时覆盖，`/frame` 和 7802 流都读它；`DELETE /preview` 恢复实时。
 
-所有输出都是 8 位 RGB。固件会转换为 GRB，并把缓冲区交给 ESP32 的 RMT 外设。
+所有输出都是 8-bit RGB；固件转 GRB 后交给 ESP32 RMT。
+
+## 内嵌服务
+
+`EmbeddedService.swift` 是 Swift actor，持有：
+
+- `RingStateStore`、`RingConfig`，以及 `~/.agentring/` 或
+  `~/Library/Application Support/AgentRing/` 的持久化。
+- 一个极简 loopback HTTP/1.1 服务（`HTTPServer.swift`，7801）。每个连接一个请求，
+  客户端是 App、hooks 和本地适配器。
+- 一个 TCP 帧服务（`FrameStreamServer.swift`，7802），通过 Bonjour 广播
+  `_agentring._tcp`，有客户端时每 33 ms 推一帧。
+- `/ingest`、`/state`、`/config`、`/capabilities`、`/sources`、`/preview`、
+  `/frame`、`/health`、`/forget`。
+
+服务在 `AppDelegate.applicationDidFinishLaunching` 启动；没有独立进程需要安装、
+重启或监管。App 的“重启服务”按钮只是停再启进程内服务。
+
+安全：HTTP 只绑 loopback；TCP 帧流对局域网开放，供灯环连接。没有鉴权或 TLS，
+只在可信网络使用。服务不保存 agent 内容，只保留预览页需要的短会话元数据。
 
 ## 来源检测
 
-`daemon/src/sources.mjs` 是一个很小的探针注册表，每个 agent 工具对应一个探针。探针回答两个相互独立的问题：工具是否已安装（应用包、数据目录或 CLI），以及接入是否已安装（DSH profile bundle 及其 `node_modules` 链接、Codex / Claude hooks 文件及 hook 转发脚本）。它只读文件。缺失的 hook 可以从页面安装：守护进程运行 AgentRing 自己的安装脚本（按来源注册）并重新探测；而探针的展示命令（例如 DSH 的包管理器命令）始终只能复制。
+`EmbeddedService.swift` 里的 `SourceProbe` 只读文件：
 
-运行中的 DSH 桌面 profile 从宿主进程参数解析得到，因此装在非当前 profile 里的插件会被报告为不匹配，而不是误报成功。`GET /sources` 仅限 loopback，因为返回内容包含本机路径；来源页会把它与 `/state` 合并来显示当前会话。以后新增 agent 只需要一个探针加一个标签；`/ingest` 始终是通用、与工具无关的事件契约。
+- DeepSeek Harness：`~/.dsh` 和 profile 插件目录。
+- Codex：`~/.codex/hooks.json` 含 AgentRing hook。
+- Claude Code：`~/.claude/settings.json` 含 AgentRing hook。
+
+只读，不安装、不修改。`GET /sources` 仅 loopback，因为包含本地路径。hook 安装目前是
+仓库命令（`npm run install:codex` / `install:claude`）；App 内一键安装会在
+App Store 沙盒版本里用 Swift 重做。
 
 ## DSH 插件
 
-插件是 Host 插件，运行在 DSH 进程内，向 `127.0.0.1:7801` 发送即发即忘的 HTTP 事件：
+插件是 Host 插件，运行在 DSH 进程内，向 `127.0.0.1:7801` 发 fire-and-forget HTTP：
 
 - `agent/created` → `session-start`
-- `agent/status` → 运行中发 `thinking`，空闲时发 `turn-end`
+- `agent/status` → 运行中 `thinking`，空闲 `turn-end`
 - `tools/pre-execute` / `tools/post-execute` → `tool-start` / `thinking`
-- `approval/request` → `waiting`，决策后发 `thinking`
-- `user-questions/request` → `waiting`，回答后发 `thinking`
+- `approval/request` → `waiting`，决定后 `thinking`
+- `user-questions/request` → `waiting`，回答后 `thinking`
 - `agent/error` → `error`
 - `agent/disposed` → `session-end`
 
-它每 30 秒用 `ctx.agents.list()` 与 `/state` 对账一次，并为已知会话发送心跳。单个 keep-alive socket 保证事件顺序，并避免每次状态切换都做一次 TCP 握手。Host 插件没有 HMR：改完 `index.js` 后需要重启 DSH，或在 Plugins 里把 bundle 关/开一次。
+每 30 秒用 `ctx.agents.list()` 和 `/state` 对账，并为已知会话发心跳。一个 keep-alive
+socket 保持事件顺序，避免每次转换都握手。Host 插件没有 HMR：改 `index.js` 后重启
+DSH 或关开 bundle。
 
 ## macOS App
 
-`macos/Sources/AgentRing/` 是一个原生 SwiftUI 菜单栏 App：
+`macos/Sources/AgentRing/` 是原生 SwiftUI 菜单栏 App：
 
-- `AgentRingApp.swift` — `MenuBarExtra`、设置窗口、App 代理。
-- `DaemonModel.swift` — 每 1.5 秒轮询 `/state`，每 3 秒轮询 `/health`，连接时获取 `/capabilities`，配置变更以 350 毫秒防抖推送，并计算活跃/等待/报错计数。
-- `AgentRingSession.swift` — 无缓存、无 Cookie 的 ephemeral URLSession。共享的 CFNetwork session 会让 macOS 在每次请求时短暂持有 `PreventUserIdleSystemSleep` 断言；一个状态类 App 不应该让 Mac 保持唤醒。
-- `SettingsView.swift` — 四页侧边栏外壳（预览、灯光、来源、通用）。预览页把灯环主视图放在顶部，实时会话列表放在下方；灯光页保留常驻灯环栏，并把控件拆成显示、待机、布局和状态（会话配色 + 各状态动效/速度 + 时序）；来源页包含各 agent 的安装/接入状态、灯环开关和取色器。
-- `RingLayerView.swift` — 使用 `/frame` 和 24 个 CALayer 的预览渲染器。
-- `Theme.swift` — 状态标签/符号/颜色，以及菜单栏图标。
-- `MenuBarIcon.swift` — 加载构建时生成、供菜单栏使用的模板灯环图标。
+- `AgentRingApp.swift` — `MenuBarExtra`、设置窗口、AppDelegate（启动内嵌服务）。
+- `AgentRingModel.swift` — 每 1.5 s 轮询 `/state`、每 3 s 轮询 `/health`，连接时
+  取 `/capabilities`，配置改动 350 ms 防抖推送，计算活跃/等待/报错数。
+- `EmbeddedService.swift`、`HTTPServer.swift`、`FrameStreamServer.swift` — 上述
+  进程内服务。
+- `AgentRingSession.swift` — 无缓存/无 cookie 的 ephemeral URLSession。
+- `SettingsView.swift` — 四页侧边栏（预览、灯光、来源、通用）。
+- `RingLayerView.swift` — 用 `/frame` 和 24 个 CALayer 的预览渲染。
+- `Theme.swift`、`MenuBarIcon.swift` — 状态标签/图标和菜单栏模板图。
 
-App 从不直接读取 agent 内部状态；它只是守护进程 API 之上的一层视图。`ringConnected` 由 `/health` 的局域网帧计数推导，所以“守护进程在线”和“物理灯环正在收帧”是两个独立状态。
+`ringConnected` 来自 `/health` 的流计数，所以“服务在线”和“灯环正在收帧”是两个状态。
 
 ## 固件
 
-`firmware/esp32/agentring_ring/` 是面向 ESP32-C3 的 Arduino sketch，拆分为 `leds`、`portal_ui` 和 `ring_client` 三个模块：
+`firmware/esp32/agentring_ring/` 是 ESP32-C3 Arduino sketch，拆成 `leds`、
+`portal_ui`、`ring_client`：
 
-- 从 NVS 读取 Wi-Fi 凭据；如果没有凭据或连接失败，就在 `192.168.4.1` 启动 SoftAP 强制门户（captive portal）。
-- 用 mDNS 解析 `_agentring._tcp`，并选择**同一网段的 IPv4** 地址（Mac 也可能暴露网桥/Tailscale 地址）。
-- 只连接一次守护进程 7802 端口上的原始 TCP 帧流，然后持续读取 72 字节帧；不会每帧发一次 HTTP 请求。
-- 短读时重连；守护进程重启或网络中断都不会让灯环卡死。
-- 把 RGB 转换为 GRB，通过 ESP-IDF 的 RMT 外设驱动灯带。
-- Wi-Fi 或守护进程不可用时，回退到暗淡的离线图案。
+- 从 NVS 读 Wi-Fi；没有或连接失败时启动 SoftAP + captive portal（`192.168.4.1`）。
+- 用 mDNS 解析 `_agentring._tcp`，选择**同子网 IPv4**（Mac 可能还有桥接/Tailscale）。
+- 连接 App 的 TCP 帧流 7802，持续读 72 字节；不是每帧一个 HTTP 请求。
+- 短读就重连；App 重启或网络掉线不会让灯环卡死。
+- RGB → GRB，走 ESP-IDF RMT。
+- Wi-Fi 或服务不可用时显示暗色离线图案。
 
-轮询、固件 HTTP 与 OTA 的取舍见[架构决策](decisions.zh.md)。
+轮询、固件 HTTP 和 OTA 取舍见 [架构决策](decisions.zh.md)。

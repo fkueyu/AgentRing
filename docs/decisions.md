@@ -6,7 +6,7 @@ Small, local tool: prefer the simplest design that keeps the ring responsive and
 the API surface boring. These notes record the decisions that would otherwise be
 re-litigated.
 
-## ADR-001: Keep HTTP polling between the daemon and the menu-bar app
+## ADR-001: Keep HTTP polling between the service and the menu-bar app
 
 **Status:** accepted, 2026-11-24.
 
@@ -26,17 +26,17 @@ person needs to notice a menu-bar change. Revisit if latency becomes a stated
 requirement, if the app runs on a battery-sensitive machine, or if several
 clients make polling measurable.
 
-## ADR-003: The daemon is the only renderer and the only effect catalogue
+## ADR-003: The service is the only renderer and the only effect catalogue
 
 **Status:** accepted, 2026-11-24.
 
 `renderFrame` is the single visual contract: the app preview reads it over
 `/frame` and the ESP32 reads the same 72-byte bytes over the TCP stream. Effect
-IDs, labels and defaults live in `daemon/src/effects.mjs`; the app fetches them from `GET /capabilities` instead
+IDs, labels and defaults live in `macos/AgentRingCore/Sources/AgentRingCore/RingConfig.swift`; the app fetches them from `GET /capabilities` instead
 of maintaining a second picker/label table.
 
 **Tradeoff:** the app has a small offline fallback so settings still render when
-the daemon is down; adding an effect while offline is not meaningful. The
+the service is down; adding an effect while offline is not meaningful. The
 renderer switch still needs a code branch per effect, but config validation and
 UI options come from one catalogue.
 
@@ -50,7 +50,6 @@ The preview, `/state`, `/config`, `/config/reset` and all mutations are
 loopback-only. `/state` contains cwd paths, so exposing it to the LAN was both a
 privacy and an unnecessary attack-surface problem.
 
-**Tradeoff:** a browser preview from another machine no longer works. If remote
 preview is needed later, add a read-only, redacted `/public/state` rather than
 opening the existing endpoints.
 
@@ -59,10 +58,10 @@ opening the existing endpoints.
 **Status:** accepted, 2026-11-24.
 
 The ring only needs a read-only visual feed. Rather than one HTTP request per
-frame, the daemon listens on TCP 7802 and writes one 72-byte frame per 33 ms
+frame, the service listens on TCP 7802 and writes one 72-byte frame per 33 ms
 tick to every connected client. The firmware keeps one `WiFiClient` open and
 reads exact 72-byte frames; a short read drops the socket and triggers
-re-resolution/reconnect. The renderer and preview remain in the daemon, so
+re-resolution/reconnect. The renderer and preview remain in the service, so
 `/frame` and the stream still share one `renderFrame` result.
 
 **Measured:** the stream ran at ~29-30 fps versus ~22-23 fps with HTTP polling.
@@ -159,7 +158,7 @@ colours.
   a ramp, and per-source wells under the source card (enabled by the source
   palette).
 - One more dev-only app hook (`AGENTRING_BASE`) lets screenshots run against a
-  lab daemon instead of the live ring.
+  lab service instead of the live ring.
 
 ## ADR-009: Detect agent wiring from manifests, not CLIs
 
@@ -174,7 +173,7 @@ installed. The three options:
 | Read the manifests each tool owns (chosen) | Cheap, offline, version-agnostic; heuristic and only as good as the files we know about |
 | Infer from traffic only | Proves a working bridge, but shows nothing before the first session and cannot explain what is missing |
 
-**Decision:** a registry of filesystem probes in `daemon/src/sources.mjs`, one
+**Decision:** a registry of filesystem probes in `macos/Sources/AgentRing/EmbeddedService.swift`, one
 per agent, served by the loopback-only `GET /sources`. A probe reports installed
 (app bundle / data directory / CLI), bridge state (`installed`, `missing`,
 `disabled`, `mismatch`, `manual`), `installable`, and the exact command. The
@@ -204,8 +203,7 @@ the generic contract, and the probe only explains the setup.
 
 Auditioning an effect only on the screen was not enough: the user wants the
 physical ring to show the same synthetic frame while choosing an effect. The app
-therefore asks the daemon to hold a temporary preview override:
-`POST /preview {state, effect, ttlMs}`. `/frame`, the browser preview and the raw
+therefore asks the service to hold a temporary preview override:
 TCP stream all serve the synthetic frame while the override is active;
 `DELETE /preview` restores the live snapshot. The app refreshes the TTL (45 s
 default, 15 s heartbeat) while the preview is open and clears it when the

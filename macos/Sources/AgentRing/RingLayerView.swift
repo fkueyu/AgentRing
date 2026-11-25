@@ -1,13 +1,13 @@
-// RingLayerView.swift — 24 CALayers fed by the daemon /frame or /preview endpoint.
+// RingLayerView.swift — 24 CALayers fed by the service /frame or /preview endpoint.
 
 import AppKit
 import QuartzCore
 import SwiftUI
 
-/// Renders the daemon's `/frame` bytes with 24 CALayers.
+/// Renders the service's `/frame` bytes with 24 CALayers.
 ///
 /// The preview is deliberately not a second implementation of the ring: layout,
-/// effects, gamma and the power budget all live in the daemon, so what you see
+/// effects, gamma and the power budget all live in the service, so what you see
 /// here is exactly what the ESP32 will push to the strip.
 @MainActor
 final class RingFrameView: NSView {
@@ -192,7 +192,7 @@ final class RingFrameView: NSView {
     }
 }
 
-/// One synthetic state/effect the motion page wants to watch. The daemon
+/// One synthetic state/effect the motion page wants to watch. The service
 /// renders it through `/preview`, so this still is not a second renderer.
 struct RingPreview: Equatable {
     let state: String
@@ -217,7 +217,7 @@ struct RingView: View {
     var base = URL(string: "http://127.0.0.1:7801")!
 
     var body: some View {
-        // Always the live frame: effect previews are daemon state now, so the
+        // Always the live frame: effect previews are service state now, so the
         // rail shows exactly what the physical ring receives.
         RingCanvas(url: base.appendingPathComponent("frame"))
             .accessibilityLabel("Agent status ring")

@@ -1,7 +1,7 @@
-// AgentRing — report DeepSeek Harness agent activity to the local ring daemon.
+// AgentRing — report DeepSeek Harness agent activity to the local ring service.
 //
 // Besides the lifecycle events, this plugin reconciles every 30 s: a session
-// that existed before the plugin (or the daemon) started would otherwise stay
+// that existed before the plugin (or the service) started would otherwise stay
 // invisible until its next state change. Reconciling also heartbeats live
 // agents so a long, quiet turn is not mistaken for a stale one.
 
@@ -45,8 +45,8 @@ function send(event, extra = {}) {
   req.end(body)
 }
 
-/** Session ids the daemon already knows, or null when it is not reachable. */
-function daemonSessions() {
+/** Session ids the service already knows, or null when it is not reachable. */
+function serviceSessions() {
   return new Promise((resolve) => {
     let req
     try {
@@ -99,9 +99,9 @@ export function apply(ctx) {
 
   async function reconcile() {
     try {
-      const known = await daemonSessions()
+      const known = await serviceSessions()
       for (const agent of ctx.agents.list()) {
-        // The daemon restarted and lost this session: announce it again.
+        // The service restarted and lost this session: announce it again.
         if (known && !known.has(agent.id)) announced.delete(agent.id)
         announce(agent)
       }

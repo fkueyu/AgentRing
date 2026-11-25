@@ -1,13 +1,13 @@
 // SettingsView.swift — the sidebar shell around the settings pages.
 //
 // A fixed-width settings window: a quiet sidebar for navigation, one page on
-// the right. The sidebar carries the live daemon/ring state so the user never
+// the right. The sidebar carries the live service/ring state so the user never
 // has to leave a page to know whether changes are reaching the hardware.
 
 import SwiftUI
 
 struct SettingsView: View {
-    @EnvironmentObject private var model: DaemonModel
+    @EnvironmentObject private var model: AgentRingModel
     @State private var tab: Tab
 
     enum Tab: String, CaseIterable, Identifiable {
@@ -93,7 +93,7 @@ struct SettingsView: View {
 // MARK: - Sidebar
 
 private struct Sidebar: View {
-    @EnvironmentObject private var model: DaemonModel
+    @EnvironmentObject private var model: AgentRingModel
     @Binding var selection: SettingsView.Tab
 
     private var version: String {
@@ -131,7 +131,7 @@ private struct Sidebar: View {
             VStack(alignment: .leading, spacing: 8) {
                 statusRow(
                     color: model.connected ? Theme.green : Theme.red,
-                    text: model.connected ? "守护进程已连接" : "守护进程未连接"
+                    text: model.connected ? "本地服务已连接" : "本地服务未连接"
                 )
                 statusRow(color: ringColor, text: ringText)
             }

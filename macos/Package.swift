@@ -7,9 +7,13 @@ let package = Package(
     products: [
         .executable(name: "AgentRing", targets: ["AgentRing"]),
     ],
+    dependencies: [
+        .package(path: "AgentRingCore"),
+    ],
     targets: [
         .executableTarget(
             name: "AgentRing",
+            dependencies: [.product(name: "AgentRingCore", package: "AgentRingCore")],
             path: "Sources/AgentRing"
         ),
     ],

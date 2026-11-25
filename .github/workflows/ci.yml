@@ -8,8 +8,8 @@ permissions:
   contents: read
 
 jobs:
-  daemon:
-    name: Daemon and plugin tests
+  plugin:
+    name: Plugin and version tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

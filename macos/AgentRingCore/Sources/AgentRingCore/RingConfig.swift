@@ -1,6 +1,6 @@
 import Foundation
 
-/// The v3 display configuration, ported from `daemon/src/config.mjs`.
+/// The v3 display configuration, carried over from the original Node implementation.
 ///
 /// The App Store app will own this config in its sandbox container; the core
 /// keeps the same defaults, ranges and fallbacks as the daemon so the renderer
@@ -188,7 +188,7 @@ public struct RingConfig: Codable, Sendable, Equatable {
         case version, display, layout, motion, sources, stateColors
     }
 
-    /// Clamp/validate a raw config exactly where the daemon does.
+    /// Clamp/validate a raw config exactly where the original implementation does.
     private static func sanitize(_ raw: RawRingConfig, base: RingConfig = .fallback) -> RingConfig {
         var config = base
         config.version = currentVersion

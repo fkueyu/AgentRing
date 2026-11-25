@@ -2,7 +2,7 @@
 //
 // Static interface copy lives in Resources/<language>.lproj/Localizable.strings
 // and is selected with SwiftUI's locale environment. Strings that are assembled
-// at runtime (counts, statuses and daemon-provided labels) go through L10n so
+// at runtime (counts, statuses and service-provided labels) go through L10n so
 // they can be translated without maintaining a second view hierarchy.
 
 import Foundation
@@ -49,7 +49,7 @@ enum L10n {
         return Bundle(path: path)
     }()
 
-    /// Translate a complete key (a daemon label, a status phrase, …). Missing
+    /// Translate a complete key (a service label, a status phrase, …). Missing
     /// English entries fall back to the Chinese key rather than an empty string.
     static func text(_ key: String) -> String {
         guard isEnglish, let englishBundle else { return key }
@@ -218,9 +218,9 @@ enum L10n {
         }
     }
 
-    // MARK: Daemon-provided source details
+    // MARK: Service-provided source details
 
-    /// The daemon describes a bridge in Chinese because it is also used by the
+    /// The service describes a bridge in Chinese because it is also used by the
     /// browser preview. Translate the handful of shapes the sources probe emits
     /// while leaving paths, profile names and bundle names intact.
     static func sourceDetail(_ raw: String) -> String {

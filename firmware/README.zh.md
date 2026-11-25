@@ -15,7 +15,7 @@
 
 - LED 数据：**GPIO10**
 - 板载 LED：GPIO3（未驱动）
-- 帧格式：来自守护进程 TCP 帧流（端口 7802）的 72 字节 RGB
+- 帧格式：来自内嵌服务 TCP 帧流（端口 7802）的 72 字节 RGB
 - Wi-Fi：NVS 凭据 + SoftAP/配网页面；串口后备
 
 接线、供电、编译和烧录说明见 [docs/hardware.zh.md](../docs/hardware.zh.md)。

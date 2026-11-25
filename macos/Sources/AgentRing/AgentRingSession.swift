@@ -1,4 +1,4 @@
-// AgentRingSession.swift — the URLSession used for all local daemon traffic.
+// AgentRingSession.swift — the URLSession used for all local service traffic.
 //
 // A shared URLSession keeps a CFNetwork storage database, and every request can
 // make macOS hold a short "PreventUserIdleSystemSleep" assertion. This app polls

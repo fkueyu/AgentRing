@@ -5,7 +5,7 @@ import SwiftUI
 // MARK: - 预览
 
 struct PreviewTab: View {
-    @EnvironmentObject private var model: DaemonModel
+    @EnvironmentObject private var model: AgentRingModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -25,7 +25,7 @@ struct PreviewTab: View {
                             .font(.title3.weight(.semibold))
                         Text(model.agents.isEmpty
                             ? L10n.standbyLine(model.standbyLabel(id: model.config.display.standby))
-                            : L10n.text("预览由守护进程实时渲染"))
+                            : L10n.text("预览由本地服务实时渲染"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -49,7 +49,7 @@ struct PreviewTab: View {
                         }
                     }
 
-                    SettingsCard("状态图例", detail: "动效来自守护进程") {
+                    SettingsCard("状态图例", detail: "动效来自本地服务") {
                         Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 8) {
                             GridRow {
                                 legendRow("thinking")
@@ -200,7 +200,7 @@ struct PreviewTab: View {
     }
 
     private var statusText: String {
-        if !model.connected { return L10n.text("守护进程未连接") }
+        if !model.connected { return L10n.text("本地服务未连接") }
         if model.ringConnected { return L10n.ringStatus(model.ringFPS) }
         return L10n.text("灯环未连接 · 预览仍可用")
     }

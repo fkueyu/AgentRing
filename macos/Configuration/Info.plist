@@ -44,7 +44,11 @@
   <true/>
   <key>NSHumanReadableCopyright</key>
   <string>Copyright © 2026 AINX. All rights reserved.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_agentring._tcp</string>
+  </array>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>AgentRing uses the local network to reach the AgentRing daemon and the LED ring.</string>
+  <string>AgentRing uses the local network to find and stream frames to the LED ring.</string>
 </dict>
 </plist>

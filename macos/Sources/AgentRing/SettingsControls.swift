@@ -5,7 +5,7 @@ import SwiftUI
 // MARK: - Controls
 
 struct AgentRow: View {
-    @EnvironmentObject private var model: DaemonModel
+    @EnvironmentObject private var model: AgentRingModel
     let agent: Agent
 
     var body: some View {

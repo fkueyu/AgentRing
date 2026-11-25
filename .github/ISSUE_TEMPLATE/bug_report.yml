@@ -6,7 +6,7 @@ body:
     id: what-happened
     attributes:
       label: What happened?
-      description: Include the component (daemon / app / hooks / DSH plugin / firmware) and exact symptoms.
+      description: Include the component (service / app / hooks / DSH plugin / firmware) and exact symptoms.
     validations:
       required: true
   - type: textarea
@@ -22,7 +22,7 @@ body:
     id: logs
     attributes:
       label: Relevant output
-      description: Daemon log, serial output, `/health`, terminal errors. Redact Wi-Fi names/passwords.
+      description: Service log / Console output, serial output, `/health`, terminal errors. Redact Wi-Fi names/passwords.
       render: shell
   - type: input
     id: version

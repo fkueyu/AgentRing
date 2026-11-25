@@ -4,11 +4,12 @@
 
 ## Prerequisites
 
-- macOS 14+ (the app and LaunchAgent helpers are macOS-specific).
-- Node.js 22+.
+- macOS 14+ and Xcode 27 / Swift 6.
 - Xcode command line tools (`swift`, `swiftc`, `iconutil`, `sips`).
 - Python 3 + Pillow for `macos/make-icon.py`.
 - Arduino IDE 2.x + esp32 core 3.x for firmware work.
+- Node.js 22+ only for the DSH plugin tests and the optional Codex / Claude hook
+  installers. The AgentRing runtime has no Node dependency.
 - DeepSeek Harness CLI for plugin development (`dsh`).
 
 ## Setup
@@ -16,92 +17,73 @@
 ```sh
 git clone <repo-url> AgentRing
 cd AgentRing
-npm test
-npm start
+swift test --package-path macos/AgentRingCore
+./macos/build.sh
+open dist/AgentRing.app
 ```
 
-The daemon is dependency-free: Node's built-in `http`, `fs` and `node:test` are
-enough. The app is a Swift Package under `macos/`.
+The app is a Swift Package under `macos/`; `macos/AgentRingCore/` is a local
+Swift package used by both SPM and the Xcode project.
 
 ## Localization
 
 The app ships Simplified Chinese and English. Static copy lives in
 `macos/Resources/{en,zh-Hans}.lproj/Localizable.strings`, keyed by the Chinese
 source string; `build.sh` copies both `.lproj` folders into the app bundle.
-Strings assembled at runtime (counts, statuses, daemon-provided effect labels)
-go through `L10n` in `Sources/AgentRing/Localization.swift`. When adding copy,
-update both `.strings` files and run the app with `AGENTRING_LANGUAGE=en` to
-check the English layout.
+Strings assembled at runtime (counts, statuses, effect labels) go through `L10n`
+in `Sources/AgentRing/Localization.swift`. When adding copy, update both
+`.strings` files and run the app with `AGENTRING_LANGUAGE=en` to check the
+English layout.
 
 ## Tests
 
 ```sh
-npm test                  # daemon + DSH plugin suites
+npm test                                        # DSH plugin
+swift test --package-path macos/AgentRingCore   # 29 tests
 ```
 
-The suite covers the state machine, event mapping, config sanitization, the v2
-→ v3 palette migration, split layouts, palette/effect ranges, agent install
-detection, the bridge installers and the HTTP API (including loopback-only
-reads, preview overrides and config reset). Add a regression test before fixing
-a bug in `daemon/src/`.
+The Swift suite covers the per-session state machine (done hold, stale fallback,
+session-end grace, out-of-order guards, persistence), the v3 config
+defaults/ranges/fallbacks, and the 72-byte frame renderer (layout, semantic and
+source colours, standby, power budget, night mode). Add a regression test before
+fixing a bug in `AgentRingCore`.
 
-For the app:
+Build the app:
 
 ```sh
 swift build -c release --package-path macos
-swift test --package-path macos/AgentRingCore
 ./macos/build.sh
+xcodebuild -project macos/AgentRing.xcodeproj -scheme AgentRing \
+  -configuration Debug CODE_SIGNING_ALLOWED=NO build
 ```
 
-The build script compiles the SPM executable, packages `Info.plist`, generates
-the icon and ad-hoc signs `dist/AgentRing.app`.
+`build.sh` compiles the SPM executable, packages `Info.plist`, generates the icon
+and ad-hoc signs `dist/AgentRing.app`.
 
-## Daemon development
+## Core development
 
-- `daemon/src/state.mjs` — event vocabulary, state machine, TTLs.
-- `daemon/src/frame.mjs` — pure renderer: layout, accent palettes, effects,
-  gamma, power budget.
-- `daemon/src/config.mjs` — v3 schema, defaults, v1/v2 migration, sanitization.
-- `daemon/src/server.mjs` — HTTP routes, auth boundaries, persistence triggers.
-- `daemon/src/persist.mjs` — atomic `state.json` writes.
-- `daemon/src/host.mjs` — Codex desktop liveness probe.
-- `daemon/src/sources.mjs` — per-agent install/bridge detection for `/sources`.
-- `daemon/src/protocol.mjs` — shared constants.
+`macos/AgentRingCore/Sources/AgentRingCore/`:
 
-Run the daemon in the foreground while editing:
+- `RingStateStore.swift` — event vocabulary, state machine, TTLs, persistence.
+- `RingConfig.swift` — v3 schema, defaults, ranges, fallbacks.
+- `FrameRenderer.swift` — pure renderer: layout, accent palettes, effects,
+  gamma, power budget, standby and night mode.
+- `RingModels.swift` — events, snapshots, wire/persistence types, hook mapper.
 
-```sh
-node daemon/bin/agentringd.mjs --port 7801
-```
+The embedded service and app live in `macos/Sources/AgentRing/`:
 
-## macOS app development
-
-Swift files live in `macos/Sources/AgentRing/`:
-
+- `EmbeddedService.swift` — HTTP 7801, TCP 7802, preview, persistence, sources.
+- `HTTPServer.swift` — loopback HTTP/1.1 server.
+- `FrameStreamServer.swift` — TCP frame stream and Bonjour advertisement.
 - `AgentRingApp.swift` — menu bar scene, settings window, app delegate.
-- `DaemonModel.swift` — `/state` (1.5 s), `/health` (3 s), config debounce.
-- `SettingsView.swift` — four-page sidebar shell; `PreviewTab` (ring + session
-  list), `LightingTab`, `SourcesTab` and `GeneralTab` hold the pages.
-- `DesignSystem.swift` — cards, page headers, sliders, choice tiles and the ring
-  stage shared by every page; `SettingsControls.swift` keeps session rows and
-  badges.
-- `LightingTab.swift` — the lighting studio shell: persistent live preview rail,
-  section bar and the four contextual overview cards; `LightingPanels.swift`
-  holds the display / standby / layout / states panels and the palette tile.
-- `SourcesTab.swift` — install/connection status per agent, source toggles and
-  colours, and the one-click hook installer (with a copy fallback).
-- `RingLayerView.swift` — 24 CALayers driven by `/frame` at 30 fps. A preview
-  override (`POST /preview`) makes `/frame` show the audited effect, so the rail
-  and the physical ring stay in sync.
-- `Theme.swift` — colours, labels, SF Symbols.
+- `AgentRingModel.swift` — `/state` (1.5 s), `/health` (3 s), config debounce.
+- `RingLayerView.swift` — 24 CALayers driven by `/frame` at 30 fps.
+- `SettingsView.swift`, `PreviewTab.swift`, `LightingTab.swift`,
+  `SourcesTab.swift`, `GeneralTab.swift` — the four-page interface.
 
-For screenshots and specific-page diagnosis, launch the app with
-`AGENTRING_TAB=options` (or `sources`), `AGENTRING_LIGHTING_SECTION=states` and (optionally)
-`AGENTRING_MOTION_PREVIEW=thinking:breathe`. `AGENTRING_LANGUAGE=en` previews the
-English interface without changing the saved preference, and
-`AGENTRING_WINDOW_HEIGHT=1150` makes a long page fit one screenshot.
-`AGENTRING_BASE=http://127.0.0.1:7803`
-points the app at a lab daemon so the live ring is untouched.
+For screenshots, launch with `AGENTRING_TAB=preview` (or `lights`, `sources`,
+`options`), `AGENTRING_LANGUAGE=en` and, optionally, `AGENTRING_WINDOW_HEIGHT=1150`.
+`AGENTRING_BASE=http://127.0.0.1:7803` points the UI at a lab service.
 
 The app is a menu-bar utility (`LSUIElement`), so it has no Dock icon. If the
 menu-bar icon is hidden, allow AgentRing in macOS “Menu Bar” settings and in any
@@ -114,13 +96,8 @@ dsh plugin --profile desktop add "$PWD/packages/dsh-plugin"
 ```
 
 The profile stores a symlink to this checkout. After editing `index.js`, restart
-DSH or toggle the bundle off/on in Plugins. Verify tool-level events:
-
-```sh
-grep -c 'ingest dsh/tool-start' ~/.agentring/daemon.log
-```
-
-The plugin talks only to `127.0.0.1:7801`; no credentials are involved.
+DSH or toggle the bundle off/on in Plugins. The plugin talks only to
+`127.0.0.1:7801`; no credentials are involved.
 
 ## Firmware development
 
@@ -137,10 +114,10 @@ update `docs/hardware.md` and `CHANGELOG.md`.
 ## Style and commits
 
 - Two-space JavaScript, four-space Swift, two-space C++.
-- Keep pure logic in `daemon/src/` so it can be tested without HTTP or timers.
+- Keep pure logic in `AgentRingCore/` so it can be tested without HTTP or timers.
 - Use `fix(area): …` / `feat(area): …` commit subjects; explain *why* in the body.
-- CI runs `npm test` (daemon + DSH plugin), a Swift build and an ESP32 firmware
-  compile; run the same locally before opening a PR.
+- CI runs the DSH plugin test, Swift core tests, a Swift/Xcode app build and an
+  ESP32 firmware compile; run the same locally before opening a PR.
 - Do not commit Wi-Fi credentials, tokens or signing material.
 
 ## Documentation
@@ -155,16 +132,17 @@ update `docs/hardware.md` and `CHANGELOG.md`.
 - `docs/configuration.md` / `docs/configuration.zh.md` and the relevant ADR must
   change with any config field, route or rendering rule.
 - Screenshots live in `docs/images/`. Rebuild the app first so the version in the
-  sidebar is current, then use the env hooks below for a deterministic capture.
+  sidebar is current.
 
 ## Release checklist
 
 1. Set `VERSION`, move `CHANGELOG.md` `[Unreleased]` into a dated `[x.y.z]`
    section, update the supported-version table in `SECURITY.md`, then
    `npm run version:sync`.
-2. `npm test` and `npm run version:check`.
+2. `npm test`, `swift test --package-path macos/AgentRingCore` and
+   `npm run version:check`.
 3. `swift build -c release --package-path macos && ./macos/build.sh`, install the
-   app and confirm the sidebar/About show the new app and daemon versions
+   app and confirm the sidebar/About show the new app and service version
    (`/health.version`).
 4. Firmware compile; flash and verify `/health` `streamFrames ≈ 30/s`.
 5. Refresh the screenshots and any doc that mentions the version or the UI.

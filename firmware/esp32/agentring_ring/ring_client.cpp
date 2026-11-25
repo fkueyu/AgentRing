@@ -1,6 +1,6 @@
 // ring_client.cpp — mDNS discovery and the persistent /frame stream client.
 //
-// The daemon pushes 72-byte RGB frames over one raw TCP connection. There is
+// The service pushes 72-byte RGB frames over one raw TCP connection. There is
 // no HTTP request per frame, so Wi-Fi round-trip latency no longer caps the
 // animation at ~22 fps.
 

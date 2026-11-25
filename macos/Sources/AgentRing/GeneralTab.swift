@@ -1,11 +1,11 @@
-// GeneralTab.swift — daemon/ring diagnostics and maintenance actions.
+// GeneralTab.swift — service/ring diagnostics and maintenance actions.
 
 import SwiftUI
 
 // MARK: - 通用
 
 struct GeneralTab: View {
-    @EnvironmentObject private var model: DaemonModel
+    @EnvironmentObject private var model: AgentRingModel
     @State private var confirmingClear = false
     @AppStorage("appLanguage") private var appLanguage = AppLanguage.system.rawValue
 
@@ -20,7 +20,7 @@ struct GeneralTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageHeader(title: "通用", subtitle: "守护进程、灯环与版本信息。") {
+            PageHeader(title: "通用", subtitle: "本地服务、灯环与版本信息。") {
                 StatusPill(
                     model.connected ? "已连接" : "未连接",
                     color: model.connected ? Theme.green : Theme.red
@@ -32,7 +32,7 @@ struct GeneralTab: View {
             ScrollView(.vertical) {
                 VStack(spacing: 14) {
                     SettingsCard("连接") {
-                        SettingRow("守护进程", caption: model.base.absoluteString.replacingOccurrences(of: "http://", with: "")) {
+                        SettingRow("本地服务", caption: "内置 · " + model.base.absoluteString.replacingOccurrences(of: "http://", with: "")) {
                             Label(
                                 LocalizedStringKey(model.connected ? "已连接" : "未连接"),
                                 systemImage: model.connected ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
@@ -59,10 +59,8 @@ struct GeneralTab: View {
                         Divider()
 
                         HStack(spacing: 8) {
-                            Button("重启守护进程") { model.restartDaemon() }
+                            Button("重启服务") { model.restartService() }
                                 .help("重启后会自动重连")
-                            Button("打开网页预览") { model.openInBrowser() }
-                                .help("在浏览器中打开守护进程的调试预览页")
                             Spacer(minLength: 0)
                         }
                         .padding(.top, 2)
@@ -99,8 +97,8 @@ struct GeneralTab: View {
                             Text(version).foregroundStyle(.secondary)
                         }
                         Divider()
-                        SettingRow("守护进程版本") {
-                            Text(model.daemonVersion.isEmpty ? "—" : model.daemonVersion)
+                        SettingRow("服务版本") {
+                            Text(model.serviceVersion.isEmpty ? "—" : model.serviceVersion)
                                 .foregroundStyle(.secondary)
                         }
                         Divider()

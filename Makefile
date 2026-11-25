@@ -1,16 +1,10 @@
-.PHONY: test daemon app install-daemon install-app firmware clean
+.PHONY: test app install-app firmware clean
 
 test:
 	npm test
 
-daemon:
-	npm start
-
 app:
 	./macos/build.sh
-
-install-daemon:
-	node scripts/install-daemon.mjs
 
 install-app:
 	node scripts/install-app.mjs

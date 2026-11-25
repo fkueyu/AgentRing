@@ -383,7 +383,7 @@ extension LightingTab {
 
     @ViewBuilder
     private var motionCard: some View {
-        SettingsCard("状态动效", detail: "来自守护进程") {
+        SettingsCard("状态动效", detail: "来自本地服务") {
             VStack(spacing: 9) {
                 ForEach(stateKeys, id: \.self) { key in
                     HStack(spacing: 10) {

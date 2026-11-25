@@ -1,8 +1,8 @@
 import Foundation
 
-/// RGB renderer, ported from `daemon/src/frame.mjs`.
+/// RGB renderer, carried over from the original Node implementation.
 ///
-/// The output is the same 24 × RGB byte array the daemon serves on `/frame`
+/// The output is the same 24 × RGB byte array the service serves on `/frame`
 /// and pushes over the TCP stream: layout, accent palette, per-state effects,
 /// gamma, night mode and the power budget all live here.
 public enum FrameRenderer {
@@ -553,7 +553,7 @@ public enum FrameRenderer {
 
     private static func hashString(_ text: String) -> UInt32 {
         var hash: UInt32 = 2_166_136_261
-        // The daemon hashes JavaScript UTF-16 code units, not Unicode scalars.
+        // The original implementation hashes JavaScript UTF-16 code units, not Unicode scalars.
         for unit in text.utf16 {
             hash ^= UInt32(unit)
             hash = hash &* 16_777_619

@@ -10,8 +10,8 @@ gamma/夜间模式和功耗预算）；HTTP/TCP 服务和演示时钟随后补�
 swift test --package-path macos/AgentRingCore
 ```
 
-状态机接受与 daemon 相同的事件词汇（`session-start`、`turn-start`、`tool-start`、
+状态机接受与 service 相同的事件词汇（`session-start`、`turn-start`、`tool-start`、
 `tool-end`、`waiting`、`turn-end`、`error`、`session-end`、`control`），并实现完成停留、
-静默降级、空闲 TTL、session-end 宽限和乱序保护。`RingConfig` 对齐 daemon 的 v3 范围、
-默认值，以及颜色/动效/来源的回退规则。`FrameRenderer.render` 输出与 daemon `/frame`
+静默降级、空闲 TTL、session-end 宽限和乱序保护。`RingConfig` 对齐 service 的 v3 范围、
+默认值，以及颜色/动效/来源的回退规则。`FrameRenderer.render` 输出与 service `/frame`
 相同的 72 字节 RGB 帧。共 29 个 XCTest 用例（`swift test`）。

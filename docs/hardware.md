@@ -2,7 +2,7 @@
 
 [中文](hardware.zh.md) · [English](hardware.md)
 
-For end-to-end installation (daemon, app, hooks, provisioning and verification)
+For end-to-end installation (app, embedded service, hooks, provisioning and verification)
 see [Installation](installation.md).
 
 ## Photos
@@ -96,7 +96,7 @@ FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=huge_app"
 | Portal does not pop up | Connect to `AgentRing-XXXX`, open `http://192.168.4.1/` manually |
 | Upload can’t find the board | Replug USB; use a data cable; check `/dev/cu.usbmodem*` |
 | Colours look swapped | Verify the RGB → GRB conversion; the code uses GRB for WS2812B |
-| Ring freezes after daemon restart | The firmware drops a short stream read and reconnects automatically; verify `streamClients=1` and `streamFrames` growing in `/health` |
+| Ring freezes after app/service restart | The firmware drops a short stream read and reconnects automatically; verify `streamClients=1` and `streamFrames` growing in `/health` |
 | Ring stutters or flashes | First check `streamClients=1` and `streamFrames` ≈30/s; if the stream is stable, check the 5 V supply/ground, the 330 Ω data resistor and level shifter, and try a lower `currentLimitMa` |
 
 ## Enclosure
