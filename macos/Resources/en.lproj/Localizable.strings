@@ -245,3 +245,37 @@
 "，当前运行 " = "，当前运行 ";
 "演示模式" = "Demo mode";
 "没有 agent 或灯环时，用合成会话展示完整界面；供演示和 App Store 审核使用。" = "Show synthetic sessions and ring motion when no agent or ring is available; for demos and App Store review.";
+
+"灯环固件" = "Ring firmware";
+
+"官网固件" = "Official firmware";
+
+"检查" = "Check";
+
+"USB 设备" = "USB device";
+
+"未检测到 USB 设备" = "No USB device found";
+
+"重新扫描串口" = "Rescan serial ports";
+
+"下载并刷写" = "Download & flash";
+
+"刷写灯环固件？" = "Flash ring firmware?";
+
+"开始刷写" = "Start flashing";
+
+"只写入 app 分区（0x10000），保留 NVS / Wi-Fi；空白板或恢复场景请先用官网完整镜像。刷写期间不要断开 USB。" = "Writes only the app partition (0x10000) and keeps NVS/Wi-Fi. Use the full recovery image from the website for a blank board or recovery. Do not unplug USB while flashing.";
+
+"只写入 app 分区，保留 Wi-Fi 配置。刷写期间不要断开 USB。" = "Writes only the app partition and keeps Wi-Fi settings. Do not unplug USB while flashing.";
+
+"未检查" = "Not checked";
+
+"检查中" = "Checking";
+
+"下载固件" = "Downloading";
+
+"正在刷写" = "Flashing";
+
+"刷写完成" = "Flash complete";
+
+"可刷写" = "Ready";

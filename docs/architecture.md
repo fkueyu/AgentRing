@@ -105,8 +105,10 @@ the ESP32 RMT peripheral.
 - A TCP frame server (`FrameStreamServer.swift`, port 7802) that advertises
   `_agentring._tcp` over Bonjour and pushes a frame every 33 ms while clients are
   connected.
+- Native ESP32-C3 USB flashing (`FirmwareUpdater.swift` + `AgentRingCore/ESPSerialFlasher.swift`): manifest fetch, SHA-256 verification, USB-JTAG reset, ROM SPI setup, 1 KB block writes and hard reset.
 - `/ingest`, `/state`, `/config`, `/capabilities`, `/sources`, `/preview`,
-  `/frame`, `/health` and `/forget` endpoints.
+  `/frame`, `/health` and `/forget` endpoints. The firmware updater is an app
+  concern, not an HTTP route.
 
 The service starts in `AppDelegate.applicationDidFinishLaunching`; there is no
 separate process to install, restart or supervise. The app's “Restart service”

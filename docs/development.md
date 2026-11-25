@@ -39,7 +39,7 @@ English layout.
 
 ```sh
 npm test                                        # DSH plugin
-swift test --package-path macos/AgentRingCore   # 32 tests
+swift test --package-path macos/AgentRingCore   # 42 tests
 ```
 
 The Swift suite covers the per-session state machine (done hold, stale fallback,

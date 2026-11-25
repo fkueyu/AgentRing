@@ -87,6 +87,8 @@ snapshot + config + `now` 进，72 字节 RGB 出。
   客户端是 App、hooks 和本地适配器。
 - 一个 TCP 帧服务（`FrameStreamServer.swift`，7802），通过 Bonjour 广播
   `_agentring._tcp`，有客户端时每 33 ms 推一帧。
+- ESP32-C3 原生 USB 刷写（`FirmwareUpdater.swift` + `AgentRingCore/ESPSerialFlasher.swift`）：
+  manifest 获取、SHA-256 校验、USB-JTAG 复位、ROM SPI 配置、1KB 块写入和硬复位。
 - `/ingest`、`/state`、`/config`、`/capabilities`、`/sources`、`/preview`、
   `/frame`、`/health`、`/forget`。
 

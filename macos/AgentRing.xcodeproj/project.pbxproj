@@ -29,6 +29,7 @@
 		B15CA94A0D6AA52A2A6AF35B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F02461BEE6F13AD50841FF25 /* PrivacyInfo.xcprivacy */; };
 		BD90AF76592276D5B348C734 /* AgentRingCore in Frameworks */ = {isa = PBXBuildFile; productRef = EF8B6DA12D80CC91F9E829DB /* AgentRingCore */; };
 		CAB960A3C4F6B4F60880756A /* MenuBarIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4029129CBE81DEBB5351442A /* MenuBarIcon.swift */; };
+		CFD5CA4BEE35AC111B122EB8 /* FirmwareUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44E6DBF86BB64C391590487C /* FirmwareUpdater.swift */; };
 		D14CF85B804466283412EA5F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 112A55F0A027EED177FF3D79 /* SettingsView.swift */; };
 		D59D53CB72F0CAB4798887FA /* SourcesTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEF76E35C92BC3B61A5A0B54 /* SourcesTab.swift */; };
 		E433AFA9AC7DAA4F846B4117 /* SettingsControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78D92355AFCC669B9E3DE4BC /* SettingsControls.swift */; };
@@ -46,6 +47,7 @@
 		2DE3B93F6A92FD6C4BDE208B /* FrameStreamServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameStreamServer.swift; sourceTree = "<group>"; };
 		4029129CBE81DEBB5351442A /* MenuBarIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarIcon.swift; sourceTree = "<group>"; };
 		43389152C589B637DE2EFDD8 /* GeneralTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralTab.swift; sourceTree = "<group>"; };
+		44E6DBF86BB64C391590487C /* FirmwareUpdater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirmwareUpdater.swift; sourceTree = "<group>"; };
 		5565C793B76F3C47253E5FB6 /* EmbeddedService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedService.swift; sourceTree = "<group>"; };
 		56E2B389BC3103B25B400781 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
 		5AE0D2A32D88F6BA05612EFA /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -131,6 +133,7 @@
 				EC1A834C4B2FB84066667F10 /* AgentRingSession.swift */,
 				56E2B389BC3103B25B400781 /* DesignSystem.swift */,
 				5565C793B76F3C47253E5FB6 /* EmbeddedService.swift */,
+				44E6DBF86BB64C391590487C /* FirmwareUpdater.swift */,
 				2DE3B93F6A92FD6C4BDE208B /* FrameStreamServer.swift */,
 				43389152C589B637DE2EFDD8 /* GeneralTab.swift */,
 				E841321C7268A776D04365EE /* HTTPServer.swift */,
@@ -243,6 +246,7 @@
 				3AED50F5DCB2F9C6124B0F53 /* AgentRingSession.swift in Sources */,
 				A98DB49CC9E5DD8F251761C6 /* DesignSystem.swift in Sources */,
 				4C1DBD1402E706B04790EF59 /* EmbeddedService.swift in Sources */,
+				CFD5CA4BEE35AC111B122EB8 /* FirmwareUpdater.swift in Sources */,
 				A5C8C0921B143958478177E0 /* FrameStreamServer.swift in Sources */,
 				0FC3E5D58EF556D26FF0EC0D /* GeneralTab.swift in Sources */,
 				5FED385B6FAB44698DE9B43F /* HTTPServer.swift in Sources */,

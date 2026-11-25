@@ -7,6 +7,8 @@ import SwiftUI
 struct GeneralTab: View {
     @EnvironmentObject private var model: AgentRingModel
     @State private var confirmingClear = false
+    @State private var confirmingFlash = false
+    @StateObject private var firmware = FirmwareUpdater()
     @AppStorage("appLanguage") private var appLanguage = AppLanguage.system.rawValue
 
     private var version: String {
@@ -64,6 +66,88 @@ struct GeneralTab: View {
                             Spacer(minLength: 0)
                         }
                         .padding(.top, 2)
+                    }
+
+                    SettingsCard(
+                        "灯环固件",
+                        detail: firmware.manifest.map { "ESP32-C3 · \($0.version)" } ?? "ESP32-C3 · USB-Serial/JTAG"
+                    ) {
+                        SettingRow(
+                            "官网固件",
+                            caption: L10n.text(firmware.phase.label)
+                        ) {
+                            HStack(spacing: 8) {
+                                if firmware.busy {
+                                    ProgressView().controlSize(.small)
+                                }
+                                Button("检查") {
+                                    Task { await firmware.checkManifest() }
+                                }
+                                .disabled(firmware.busy)
+                            }
+                        }
+
+                        Divider()
+
+                        SettingRow(
+                            "USB 设备",
+                            caption: firmware.selectedPort ?? L10n.text("未检测到 USB 设备")
+                        ) {
+                            HStack(spacing: 6) {
+                                Picker("", selection: $firmware.selectedPort) {
+                                    ForEach(firmware.ports) { port in
+                                        Text(port.name).tag(Optional(port.path))
+                                    }
+                                }
+                                .labelsHidden()
+                                .frame(width: 190)
+                                .disabled(firmware.busy || firmware.ports.isEmpty)
+
+                                Button {
+                                    firmware.refreshPorts()
+                                } label: {
+                                    Image(systemName: "arrow.clockwise")
+                                }
+                                .disabled(firmware.busy)
+                                .help("重新扫描串口")
+                            }
+                        }
+
+                        Divider()
+
+                        HStack(spacing: 10) {
+                            Button("下载并刷写") {
+                                confirmingFlash = true
+                            }
+                            .disabled(firmware.busy || firmware.manifest == nil || firmware.selectedPort == nil)
+
+                            if firmware.phase == .flashing {
+                                ProgressView(value: firmware.progress)
+                                    .frame(width: 130)
+                                Text("\(Int(firmware.progress * 100))%")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            } else if firmware.phase == .downloading {
+                                ProgressView()
+                                    .controlSize(.small)
+                            }
+
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.top, 2)
+
+                        Text("只写入 app 分区（0x10000），保留 NVS / Wi-Fi；空白板或恢复场景请先用官网完整镜像。刷写期间不要断开 USB。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 6)
+
+                        if case .failed(let message) = firmware.phase {
+                            Text(message)
+                                .font(.caption)
+                                .foregroundStyle(Theme.red)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
 
                     SettingsCard("语言") {
@@ -132,6 +216,17 @@ struct GeneralTab: View {
             .padding(.horizontal, Metrics.pagePadding)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .alert("刷写灯环固件？", isPresented: $confirmingFlash) {
+            Button("开始刷写") {
+                Task { await firmware.flash() }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("只写入 app 分区，保留 Wi-Fi 配置。刷写期间不要断开 USB。")
+        }
+        .task {
+            await firmware.refresh()
+        }
         .confirmationDialog("清除所有会话记录？", isPresented: $confirmingClear, titleVisibility: .visible) {
             Button("清除", role: .destructive) { model.clearSessions() }
             Button("取消", role: .cancel) {}

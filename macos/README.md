@@ -53,7 +53,7 @@ sandboxed build, signing, TestFlight and review notes are still pending.
 | `Sources/AgentRing/LightingPanels.swift` | Display / standby / layout / states panels; accent palette + per-state effect/speed; previews are mirrored through `POST /preview` |
 | `Sources/AgentRing/SourcesTab.swift` | Install/connection status per agent (via `/sources`), on-ring toggles and colour wells |
 | `Sources/AgentRing/GeneralTab.swift` | Service/ring diagnostics and maintenance |
-| `AgentRingCore/` | Swift 6 core: state machine, v3 config and frame renderer with 32 tests |
+| `AgentRingCore/` | Swift 6 core: state machine, v3 config and frame renderer with 42 tests |
 | `Sources/AgentRing/EmbeddedService.swift` | In-process HTTP 7801/TCP 7802, preview, persistence and source probe |
 | `Sources/AgentRing/HTTPServer.swift` | Loopback HTTP/1.1 server |
 | `Sources/AgentRing/FrameStreamServer.swift` | TCP frame stream and `_agentring._tcp` Bonjour advertisement |

@@ -19,12 +19,16 @@ All notable changes are documented here. The format follows
   SHA-256 manifest under the website's `/agentring/firmware/` path.
 - An Xcode App Store target (`macos/AgentRing.xcodeproj`) with App Sandbox,
   network/USB entitlements, Hardened Runtime, a privacy manifest, an asset
-  catalog and the AppIcon. The self-contained service now runs in-process;
-  USB firmware flashing, sandboxed source setup, signing and TestFlight are
+  catalog and the AppIcon. The self-contained service and USB firmware flasher
+  now run in-process/natively; sandboxed source setup, signing and TestFlight are
   still pending, so do not submit it yet.
 - **Demo mode** in **General → Maintenance** replaces the live sessions with
   three synthetic agents for demos and App Store review; the frame pump, menu
   bar and ring continue normally.
+- Native USB firmware flashing: **General → Ring firmware** fetches the official
+  manifest, verifies the app image SHA-256, configures the ESP32-C3 ROM loader's
+  SPI flash, writes 1 KB blocks at `0x10000` and hard-resets the ring. Verified
+  on a connected ESP32-C3; Wi-Fi/NVS are preserved.
 - The app now hosts the HTTP API (7801), TCP frame stream (7802), Bonjour
   advertisement, config/state persistence and source detection itself. The
   code and runtime no longer depend on a Node daemon or launchd job.

@@ -163,6 +163,7 @@ they take effect on the ring as soon as events arrive.
 - **Maintenance**: enable **Demo mode** to replace the live sessions with three
   synthetic agents (for demos and App Store review), and clear all session records
   (useful after an agent is killed without sending its end event).
+- **Ring firmware**: check the official manifest, pick the ESP32 USB-Serial/JTAG port, download the app image (SHA-256 verified) and flash it at `0x10000`. Wi-Fi/NVS are preserved. Do not unplug USB while flashing; a blank board needs the full recovery image.
 - **About**: app version, service version, hardware summary, menu-bar behaviour.
 
 ## States, colours and timing
