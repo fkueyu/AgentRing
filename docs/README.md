@@ -4,7 +4,7 @@
 
 | Document | What it covers |
 |---|---|
-| [Installation](installation.md) | Requirements, macos/AgentRingCore/app/firmware deployment, agent hookup, upgrade, uninstall and troubleshooting |
+| [Installation](installation.md) | Requirements, app/embedded service/firmware deployment, agent hookup, upgrade, uninstall and troubleshooting |
 | [Usage](usage.md) | Menu bar, the four pages, states and colours, previews, sources, shortcuts and FAQ |
 | [Architecture](architecture.md) | Components, data flow, state machine, rendering, embedded service, plugin and app design |
 | [Configuration](configuration.md) | `~/.agentring/config.json`, palettes, effects, HTTP API |

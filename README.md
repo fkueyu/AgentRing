@@ -24,6 +24,7 @@ launchd 守护进程。
 - **自包含服务**：HTTP API（`127.0.0.1:7801`）、TCP 帧流（`0.0.0.0:7802`）、配置/状态持久化和 Bonjour 广播都由 App 进程内提供，不再需要 Node 或 launchd。
 - **原生 macOS App**：SwiftUI 菜单栏工具，设置窗口四页——预览、灯光、来源、通用；会话列表在预览页下半部分。
 - **双语**：**通用 → 语言** 可切换中文/英文，默认跟随系统。
+- **演示模式**：**通用 → 维护** 可用 3 个合成会话替换真实会话，没有 agent 或硬件也能演示预览、菜单栏和灯环动效。
 - **预览同步灯环**：在 **灯光 → 状态** 试听动效时，灯环收到同一帧；退出预览立即恢复实时状态。
 - **来源页检测接入**：检测 DeepSeek Harness / Codex / Claude Code，以及 DSH 插件、Codex / Claude hooks 是否已安装。hook 安装目前通过仓库命令（`npm run install:codex` / `install:claude`）；其他工具仍可直接上报 `/ingest`。
 - **DSH 宿主插件**：生命周期、工具调用、审批和 `ask_user_question` 都会上报。
@@ -156,7 +157,7 @@ FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=huge_app"
 
 ```sh
 npm test                                        # DSH 插件测试
-swift test --package-path macos/AgentRingCore   # 29 个 core 测试
+swift test --package-path macos/AgentRingCore   # 32 个 core 测试
 swift build -c release --package-path macos
 ./macos/build.sh
 npm run version:check                           # VERSION 与 package.json 一致

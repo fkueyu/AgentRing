@@ -160,8 +160,9 @@ they take effect on the ring as soon as events arrive.
 - **Language**: switch the interface between 中文 and English, or follow the system.
   Applies immediately and only affects the app; the service and the frame
   protocol are unchanged.
-- **Maintenance**: clear all session records (useful after an agent is killed without
-  sending its end event).
+- **Maintenance**: enable **Demo mode** to replace the live sessions with three
+  synthetic agents (for demos and App Store review), and clear all session records
+  (useful after an agent is killed without sending its end event).
 - **About**: app version, service version, hardware summary, menu-bar behaviour.
 
 ## States, colours and timing

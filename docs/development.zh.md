@@ -37,7 +37,7 @@ App 提供简中/英文。静态文案在
 
 ```sh
 npm test                                        # DSH 插件
-swift test --package-path macos/AgentRingCore   # 29 个测试
+swift test --package-path macos/AgentRingCore   # 32 个测试
 ```
 
 Swift 测试覆盖每会话状态机（完成停留、静默降级、session-end 宽限、乱序保护、

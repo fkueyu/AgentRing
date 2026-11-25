@@ -87,6 +87,8 @@ actor AgentRingService {
     private var latestFrame: [UInt8] = []
     private var started = false
     private var preview: Preview?
+    private var demoMode = UserDefaults.standard.bool(forKey: "AgentRingDemoMode")
+    private var demoStartedAt = Date().timeIntervalSince1970 * 1_000
     private var saveTask: Task<Void, Never>?
     private var frameCount = 0
     private var lastFrameAt: Double = 0
@@ -116,6 +118,7 @@ actor AgentRingService {
         }
         self.http = http
         self.stream = stream
+        if demoMode { demoStartedAt = Date().timeIntervalSince1970 * 1_000 }
         started = true
         startFramePump()
         NSLog("AgentRing service listening on \(Self.httpPort)/tcp \(Self.streamPort)")
@@ -151,6 +154,8 @@ actor AgentRingService {
         switch (request.method, request.path) {
         case ("GET", "/health"):
             return .json(await healthPayload())
+        case ("POST", "/demo"):
+            return setDemo(request)
         case ("GET", "/state"):
             return await stateResponse(includeConfig: request.query["config"] == "1")
         case ("POST", "/ingest"):
@@ -198,7 +203,8 @@ actor AgentRingService {
         return [
             "ok": true,
             "version": version,
-            "sessions": await store.count,
+            "sessions": demoMode ? DemoDirector.sessionCount : await store.count,
+            "demo": demoMode,
             "port": Int(Self.httpPort),
             "preview": activePreview()?.state as Any? ?? NSNull(),
             "frames": frameCount,
@@ -215,13 +221,23 @@ actor AgentRingService {
     }
 
     private func stateResponse(includeConfig: Bool) async -> HTTPResponse {
-        let snapshot = await store.snapshot(
-            doneHoldMs: config.motion.doneHoldSeconds * 1_000,
-            staleMs: config.motion.staleMinutes * 60_000,
-            endedGraceMs: 3 * 60_000
-        )
+        let agents: [RingAgentSnapshot]
+        let active: Int
+        if demoMode {
+            let elapsed = Date().timeIntervalSince1970 * 1_000 - demoStartedAt
+            agents = DemoDirector.agents(elapsedMs: elapsed)
+            active = DemoDirector.activeCount(elapsedMs: elapsed)
+        } else {
+            let snapshot = await store.snapshot(
+                doneHoldMs: config.motion.doneHoldSeconds * 1_000,
+                staleMs: config.motion.staleMinutes * 60_000,
+                endedGraceMs: 3 * 60_000
+            )
+            agents = snapshot.agents
+            active = snapshot.active
+        }
         let payload = WireState(
-            agents: snapshot.agents.map {
+            agents: agents.map {
                 WireAgent(
                     key: $0.key,
                     source: $0.source,
@@ -232,10 +248,22 @@ actor AgentRingService {
                     state: $0.state.rawValue
                 )
             },
-            active: snapshot.active,
+            active: active,
             config: includeConfig ? config : nil
         )
         return json(payload)
+    }
+
+    private func setDemo(_ request: HTTPRequest) -> HTTPResponse {
+        guard let object = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any],
+              let enabled = object["enabled"] as? Bool else {
+            return .text("bad demo request", status: 400)
+        }
+        demoMode = enabled
+        UserDefaults.standard.set(enabled, forKey: "AgentRingDemoMode")
+        demoStartedAt = Date().timeIntervalSince1970 * 1_000
+        preview = nil
+        return .json(["demo": enabled])
     }
 
     private func ingest(_ request: HTTPRequest) async -> HTTPResponse {
@@ -329,6 +357,16 @@ actor AgentRingService {
     private func renderCurrentFrame(now: Double) async -> [UInt8] {
         if let active = activePreview(now: now) {
             return renderPreview(active.state, effect: active.effect, now: now)
+        }
+        if demoMode {
+            let elapsed = now - demoStartedAt
+            let agents = DemoDirector.agents(elapsedMs: elapsed)
+            let snapshot = RingSnapshot(
+                ts: now,
+                active: DemoDirector.activeCount(elapsedMs: elapsed),
+                agents: agents
+            )
+            return FrameRenderer.render(snapshot, config: config, now: now)
         }
         let snapshot = await store.snapshot(
             doneHoldMs: config.motion.doneHoldSeconds * 1_000,

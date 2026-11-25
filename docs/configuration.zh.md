@@ -125,6 +125,7 @@ hook 安装使用仓库命令（`npm run install:codex` / `npm run install:claud
 | POST | `/ingest` | 统一事件：`{source, event, session_id, cwd, tool, kind, message}` |
 | POST | `/ingest?source=codex` | 原始 Codex/Claude hook 负载；服务负责映射 |
 | POST | `/forget` | 删除一个会话（`{sessionId}`）或全部（`{all:true}`） |
+| POST | `/demo` | `{enabled:true}` 切换为 3 个合成会话，供演示/审核；`{enabled:false}` 恢复实时状态 |
 | GET | `/frame` | 72 字节 = 24 × RGB（App 预览） |
 | GET | `/preview?state=&effect=` | 一次性 72 字节合成帧；仅 loopback |
 | POST | `/preview` | 把 `{state, effect, ttlMs}` 镜像到灯环直到 TTL 过期；仅 loopback |

@@ -84,6 +84,21 @@ struct GeneralTab: View {
 
                     SettingsCard("维护") {
                         SettingRow(
+                            "演示模式",
+                            caption: "没有 agent 或灯环时，用合成会话展示完整界面；供演示和 App Store 审核使用。"
+                        ) {
+                            Toggle("", isOn: Binding(
+                                get: { model.demoMode },
+                                set: { value in Task { await model.setDemoMode(value) } }
+                            ))
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                        }
+
+                        Divider()
+
+                        SettingRow(
                             "清除所有会话记录",
                             caption: "被杀掉的 agent 不会再发结束事件；这里可以立刻清掉。"
                         ) {

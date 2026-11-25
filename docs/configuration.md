@@ -174,6 +174,7 @@ change what the ring shows.
 | POST | `/ingest` | Unified event: `{source, event, session_id, cwd, tool, kind, message}` |
 | POST | `/ingest?source=codex` | Raw Codex/Claude hook payload; mapped by the service |
 | POST | `/forget` | Remove one session (`{sessionId}`) or all (`{all:true}`) |
+| POST | `/demo` | `{enabled:true}` swaps in three synthetic sessions for demos/review; `{enabled:false}` restores live state |
 | GET | `/frame` | 72 bytes = 24 × RGB, `content-length: 72` (app preview) |
 | GET | `/preview?state=&effect=` | One-off 72-byte synthetic frame; loopback only |
 | POST | `/preview` | Mirror `{state, effect, ttlMs}` to the ring until the TTL expires; loopback only |

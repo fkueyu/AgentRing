@@ -22,6 +22,9 @@ All notable changes are documented here. The format follows
   catalog and the AppIcon. The self-contained service now runs in-process;
   USB firmware flashing, sandboxed source setup, signing and TestFlight are
   still pending, so do not submit it yet.
+- **Demo mode** in **General → Maintenance** replaces the live sessions with
+  three synthetic agents for demos and App Store review; the frame pump, menu
+  bar and ring continue normally.
 - The app now hosts the HTTP API (7801), TCP frame stream (7802), Bonjour
   advertisement, config/state persistence and source detection itself. The
   code and runtime no longer depend on a Node daemon or launchd job.

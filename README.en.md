@@ -26,6 +26,7 @@ The screenshot shows the Chinese interface; switch the app to English in
 - **Self-contained service**: the app hosts the HTTP API (`127.0.0.1:7801`), the TCP stream (`0.0.0.0:7802`), config/state persistence and Bonjour discovery in-process. The runtime no longer needs Node or launchd.
 - **Native macOS app**: a SwiftUI menu-bar utility; the settings window has four pages — Preview, Lighting, Sources and General — with the live session list in the lower half of Preview.
 - **Bilingual**: **General → Language** switches the interface between 中文 and English and follows the system by default.
+- **Demo mode**: **General → Maintenance** can replace the live sessions with three synthetic agents, so the preview, menu bar and ring motion can be demonstrated without any agent or hardware.
 - **Preview matches the ring**: when you audition an effect under **Lighting → States**, the ring shows the same composed frame; leaving the preview restores the live state right away.
 - **The Sources page checks its own bridge**: it detects DeepSeek Harness / Codex / Claude Code and reads whether the DSH plugin and the Codex / Claude hooks are installed. Hook installation is currently a repo command (`npm run install:codex` / `install:claude`); other tools can report events to `/ingest`.
 - **DSH host plugin**: lifecycle, tool calls, approvals and `ask_user_question` are all reported.

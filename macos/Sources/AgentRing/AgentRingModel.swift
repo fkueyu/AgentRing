@@ -123,6 +123,7 @@ struct Snapshot: Decodable, Sendable {
 
 struct ServiceHealth: Decodable, Sendable {
     let version: String?
+    let demo: Bool?
     let lanFrames: Int?
     let lanLastFrameAt: Double?
     let lanLastFrameFrom: String?
@@ -282,6 +283,7 @@ final class AgentRingModel: ObservableObject {
     @Published private(set) var ringIP = ""
     @Published private(set) var sourceReport: SourceReport?
     @Published private(set) var serviceVersion = ""
+    @Published private(set) var demoMode = false
 
     /// Dev-only: point the app at another service (e.g. a lab instance on
     /// 7803) so screenshots do not disturb the live ring.
@@ -373,6 +375,9 @@ final class AgentRingModel: ObservableObject {
 
         if serviceVersion != (health.version ?? "") {
             serviceVersion = health.version ?? ""
+        }
+        if demoMode != (health.demo ?? false) {
+            demoMode = health.demo ?? false
         }
 
         let now = Date().timeIntervalSince1970 * 1000
@@ -692,6 +697,18 @@ final class AgentRingModel: ObservableObject {
             try? await Task.sleep(nanoseconds: 700_000_000)
             await refresh()
         }
+    }
+
+    func setDemoMode(_ enabled: Bool) async {
+        var request = URLRequest(url: base.appendingPathComponent("demo"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.timeoutInterval = 3
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["enabled": enabled])
+        guard let (_, response) = try? await AgentRingSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return }
+        demoMode = enabled
+        await refresh()
     }
 
 }
