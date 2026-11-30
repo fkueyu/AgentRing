@@ -16,8 +16,8 @@ More: [vertical front/back](../hardware/photos/ring-front-back-vertical.webp) ·
 ## Bill of materials
 
 - ESP32-C3 development board (4 MB flash tested; native USB-Serial/JTAG).
-- 24 × WS2812B ring, 5 V.
-- 5 V / 2 A supply for the ring (do **not** power the ring from 3.3 V).
+- WS2812B ring or strip, 1–300 pixels (default: 24-LED ring), 5 V.
+- A 5 V supply sized for the LED count: 24 LEDs at full white draw ~1.44 A, 60 LEDs ~3.6 A (never power the LEDs from 3.3 V).
 - 330 Ω series resistor on DIN; 74AHCT125 level shifter recommended for 3.3 V → 5 V.
 - 1000 µF electrolytic + 0.1 µF ceramic across the ring supply; common ground.
 
@@ -29,7 +29,7 @@ More: [vertical front/back](../hardware/photos/ring-front-back-vertical.webp) ·
 | Onboard LED | GPIO3 (currently not driven) |
 | Ring 5V | External 5 V supply positive |
 | Ring GND | Supply negative + ESP32 GND |
-| Ring DOUT | Not connected for a single 24-LED ring |
+| Ring DOUT | Not connected for a single chain |
 
 Avoid strapping pins GPIO2/8/9 and the USB pins GPIO18/19. GPIO10 is the data
 pin used by this build; change `LED_GPIO` in `config.h` if your board differs.
@@ -40,18 +40,21 @@ pin used by this build; change `LED_GPIO` in `config.h` if your board differs.
 firmware/esp32/agentring_ring/
 ├── agentring_ring.ino   setup/loop, provisioning, portal routes, serial commands
 ├── leds.h / leds.cpp    RMT WS2812B output and offline/config fallbacks
-├── portal_ui.h/.cpp     captive-portal HTML
-├── ring_client.h/.cpp   mDNS discovery and raw TCP frame stream
+├── portal_ui.h/.cpp     captive-portal HTML, Wi-Fi and LED geometry
+├── identity.h/.cpp      MAC-derived ring id, mDNS host/instance names, setup AP SSID
+├── ring_client.h/.cpp   mDNS discovery, hello handshake, pairing state machine, TCP frame stream
+├── geometry.h/.cpp      NVS-backed pixel count and ring/strip shape
 └── config.h             optional compile-time Wi-Fi, static host, GPIO, timing
 ```
 
 Wi-Fi is configured at runtime, not compiled in:
 
 - On boot, credentials are loaded from NVS. If none exist, or the saved network
-  cannot be reached, the device starts a SoftAP named `AgentRing-XXXX` (last
-  four MAC digits) and a captive portal at `http://192.168.4.1/`.
+  cannot be reached, the device starts a SoftAP named `AgentRing-<ring_id>`
+  (8 lowercase hex characters) and a captive portal at `http://192.168.4.1/`.
 - The portal scans 2.4 GHz networks, lets you pick by number or type a hidden
-  SSID, then saves the credentials and closes the AP.
+  SSID, asks for the LED shape and pixel count (default 24 / ring), then saves
+  both and closes the AP.
 - Serial fallback at 115200 baud:
 
 ```text
@@ -59,7 +62,11 @@ wifi            serial provisioning
 wifi portal     start the SoftAP again
 wifi status     show SSID / IP / RSSI / MAC
 wifi clear      erase saved Wi-Fi
-info            LED pin/count, frame interval, Wi-Fi state, portal URL
+pair            show pairing state
+pair clear      clear pairing and restart
+geometry        show pixel count and shape
+geometry 60 strip   set 1–300 pixels, ring or strip (persisted in NVS)
+info            LED pin/count/shape, frame interval, Wi-Fi state, portal URL
 reboot
 ```
 
@@ -69,8 +76,10 @@ AP; set it if you want a password.
 
 ## Build and flash
 
-Use Arduino IDE 2.x with **esp32 by Espressif 3.x**, or the CLI bundled with the
-IDE:
+End users should flash a blank board with the
+[web flasher](https://ainx.ink/agentring/flash/); building below is for firmware
+development. Use Arduino IDE 2.x with **esp32 by Espressif 3.x**, or the CLI
+bundled with the IDE:
 
 ```sh
 CLI="/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli"
@@ -81,7 +90,7 @@ FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs"
 ```
 
 - **USB CDC On Boot: Enabled** is required for `Serial` over the native USB port.
-- **Huge APP (3 MB No OTA)** keeps the image around 35% of flash.
+- **min_spiffs** gives two 1.92 MB app slots for Wi-Fi OTA; the image uses about 55%.
 - The board auto-resets into the ROM bootloader; if upload stalls at
   “Connecting…”, hold BOOT and tap RST.
 - `Serial` is 115200. The boot banner prints `LED: GPIO10 x24, frame 33ms`.
@@ -91,9 +100,11 @@ FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs"
 | Symptom | Check |
 |---|---|
 | Ring stays dark | 5 V supply, common ground, DIN on GPIO10, 330 Ω, `info` over serial |
-| Ring shows blue breathing instead of agent colours | `curl http://<mac>:7801/health` — `streamClients` should be 1 and `streamFrames` should grow ~30/s; allow TCP 7802 through the firewall |
+| Ring shows blue breathing instead of agent colours | Blue breathing means unpaired: open **Pair a ring…** in the app. If it is paired but still breathes blue, `curl http://<mac>:7801/health` — `streamClients` should be 1 and `streamFrames` should grow ~30/s; allow TCP 7802 through the firewall |
+| No candidates in the pairing window | Mac and ring on the same 2.4 GHz subnet, mDNS multicast allowed, AP client isolation off; diagnose with `dns-sd -B _agentring._tcp local.` and `ping <ring-ip>`; update the app and firmware if the ring is old |
+| Still unpaired after a firmware update / still listed as legacy | v1 firmware sends no v2 hello; OTA to 0.10.0 from the app, then reopen the pairing window |
 | Ring not found after moving the Mac | mDNS chooses a same-subnet IPv4; if the Mac moved networks, give it a static IP via `AGENTRING_HOST` |
-| Portal does not pop up | Connect to `AgentRing-XXXX`, open `http://192.168.4.1/` manually |
+| Portal does not pop up | Connect to `AgentRing-<ring_id>`, open `http://192.168.4.1/` manually |
 | Upload can’t find the board | Replug USB; use a data cable; check `/dev/cu.usbmodem*` |
 | Colours look swapped | Verify the RGB → GRB conversion; the code uses GRB for WS2812B |
 | Ring freezes after app/service restart | The firmware drops a short stream read and reconnects automatically; verify `streamClients=1` and `streamFrames` growing in `/health` |
@@ -101,12 +112,13 @@ FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs"
 
 ## Enclosure
 
-A printable enclosure for the ring and the ESP32-C3 board lives in
-[`hardware/enclosure/`](../hardware/enclosure/): three STLs per version, the
-Blender source, preview renders and print/assembly notes. Use
-[hardware/README.md](../hardware/README.md) for the version summary.
+A printable V5 enclosure for the ring and the ESP32-C3 board lives in
+[`hardware/enclosure/v5/`](../hardware/enclosure/v5/): two print-ready STLs, the
+Blender source, preview renders and print/assembly notes. See
+[hardware/README.md](../hardware/README.md) for the details.
 
 ## Safety
 
-The ring can draw ~1.44 A at full white. Use a dedicated 5 V supply, keep the
-ESP32 and ring grounds common, and never power 24 LEDs from the 3.3 V rail.
+The LEDs draw about 60 mA each at full white (24 LEDs ≈ 1.44 A, 60 LEDs ≈ 3.6 A).
+Use a dedicated 5 V supply sized for the chain, keep the ESP32 and LED grounds
+common, and never power LEDs from the 3.3 V rail.

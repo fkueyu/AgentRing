@@ -1,5 +1,6 @@
 // FirmwareUpdater.swift — fetch the published firmware, verify it, and flash
-// it over USB-Serial/JTAG.
+// it over Wi-Fi. USB flashing lives in the web flasher now; the app only writes
+// over the ring's token-protected OTA endpoint.
 
 import CryptoKit
 import Foundation
@@ -36,9 +37,27 @@ final class FirmwareUpdater: ObservableObject {
         }
     }
 
+    /// What the site manifest means relative to the firmware the ring reports.
+    enum UpdateState: Equatable {
+        case unknown
+        case upToDate(ring: String)
+        case updateAvailable(ring: String, latest: String)
+        case websiteOlder(ring: String, latest: String)
+
+        var canOffer: Bool {
+            switch self {
+            case .unknown, .updateAvailable: true
+            case .upToDate, .websiteOlder: false
+            }
+        }
+    }
+
     @Published private(set) var manifest: FirmwareManifest?
-    @Published private(set) var ports: [SerialPortInfo] = []
-    @Published var selectedPort: String?
+    /// The version the ring answers on `GET /version`; nil until it is read.
+    @Published private(set) var ringVersion: String?
+    /// True while a version read is in flight, so the UI can distinguish
+    /// "reading" from "the ring did not answer".
+    @Published private(set) var ringVersionLoading = false
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var progress: Double = 0
     @Published private(set) var indeterminate = false
@@ -68,25 +87,37 @@ final class FirmwareUpdater: ObservableObject {
         }
         baseURL = base
         manifestURL = base.appendingPathComponent("manifest.json")
-        #if DIRECT_BUILD
-        refreshPorts()
-        #endif
     }
 
     var busy: Bool { phase.isBusy }
 
-    func refresh() async {
-        refreshPorts()
-        await checkManifest()
+    var updateState: UpdateState {
+        guard let ring = ringVersion, let latest = manifest?.version,
+              let order = FirmwareVersion.compare(latest, ring) else { return .unknown }
+        if order > 0 { return .updateAvailable(ring: ring, latest: latest) }
+        if order == 0 { return .upToDate(ring: ring) }
+        return .websiteOlder(ring: ring, latest: latest)
     }
 
-    func refreshPorts() {
-        let found = ESP32Flasher.listPorts()
-        ports = found
-        if let selectedPort, found.contains(where: { $0.path == selectedPort }) {
-            return
-        }
-        selectedPort = found.first?.path
+    /// Read the running firmware version. The ring's HTTP server is serviced
+    /// between frame writes, so a reply can take a few seconds.
+    func refreshRingVersion(ringIP: String) async {
+        guard !ringIP.isEmpty else { return }
+        ringVersionLoading = true
+        defer { ringVersionLoading = false }
+        var request = URLRequest(url: URL(string: "http://\(ringIP):8080/version")!)
+        request.timeoutInterval = 8
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        guard let (data, response) = try? await firmwareSession.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let text = String(data: data, encoding: .utf8)?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.isEmpty else { return }
+        ringVersion = text
+    }
+
+    func refresh() async {
+        await checkManifest()
     }
 
     func checkManifest() async {
@@ -108,26 +139,12 @@ final class FirmwareUpdater: ObservableObject {
         }
     }
 
-    func flashUsb() async {
-        guard !busy, let manifest, let port = selectedPort else { return }
-        indeterminate = false
-        do {
-            phase = .downloading
-            progress = 0
-            let imageURL = try await download(manifest.app)
-            phase = .flashing
-            progress = 0
-            let image = try Data(contentsOf: imageURL)
-            try await runFlash(image: image, offset: manifest.app.offset, port: port)
-            phase = .done
-            progress = 1
-        } catch {
-            phase = .failed(error.localizedDescription)
-        }
-    }
-
     func flashOTA(ringIP: String) async {
         guard !busy, let manifest, !ringIP.isEmpty else { return }
+        if case .websiteOlder = updateState {
+            phase = .failed(L10n.text("已阻止降级：官网固件比灯环旧。"))
+            return
+        }
         do {
             phase = .downloading
             progress = 0
@@ -153,7 +170,7 @@ final class FirmwareUpdater: ObservableObject {
                 phase = .done
                 progress = 1
             } else {
-                phase = .failed("灯环没有重新上线；检查电源后重试，或改用 USB 恢复。")
+                phase = .failed("灯环没有重新上线；检查电源后重试。")
             }
         } catch {
             indeterminate = false
@@ -165,12 +182,16 @@ final class FirmwareUpdater: ObservableObject {
         for _ in 0..<12 {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             var request = URLRequest(url: URL(string: "http://\(ringIP):8080/version")!)
-            request.timeoutInterval = 3
+            // The ring serves HTTP between frame writes, so allow more than a
+            // couple of seconds before calling it offline.
+            request.timeoutInterval = 8
             request.cachePolicy = .reloadIgnoringLocalCacheData
-            if let (_, response) = try? await firmwareSession.data(for: request),
-               (response as? HTTPURLResponse)?.statusCode == 200 {
-                return true
-            }
+            guard let (data, response) = try? await firmwareSession.data(for: request),
+                  (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
+            let version = String(data: data, encoding: .utf8)?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !version.isEmpty { ringVersion = version }
+            return true
         }
         return false
     }
@@ -216,16 +237,6 @@ final class FirmwareUpdater: ObservableObject {
         return directory
     }
 
-    private func runFlash(image: Data, offset: UInt32, port: String) async throws {
-        let updater = self
-        try await Task.detached(priority: .userInitiated) {
-            try ESP32Flasher.flash(image: image, offset: offset, port: port) { percent in
-                Task { @MainActor in
-                    updater.progress = percent
-                }
-            }
-        }.value
-    }
 }
 
 enum FirmwareError: LocalizedError {

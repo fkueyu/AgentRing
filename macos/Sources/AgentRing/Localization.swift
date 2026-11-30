@@ -6,6 +6,7 @@
 // they can be translated without maintaining a second view hierarchy.
 
 import Foundation
+import AgentRingCore
 
 enum AppLanguage: String, CaseIterable, Identifiable {
     case system, zh, en
@@ -256,4 +257,64 @@ enum L10n {
 
         return text(raw)
     }
+
+    // MARK: Firmware
+
+    static func firmwareUpToDate(_ version: String) -> String {
+        isEnglish ? "Up to date" : "已是最新"
+    }
+
+    static func firmwareUpdateAvailable(from ring: String, to latest: String) -> String {
+        isEnglish ? "Update to \(latest) available" : "可更新到 \(latest)"
+    }
+
+    static func firmwareWebsiteOlder(ring: String, site: String) -> String {
+        isEnglish
+            ? "Ring \(ring) is newer than the site's \(site); downgrade blocked"
+            : "灯环 \(ring) 比官网 \(site) 新，已阻止降级"
+    }
+
+    static func firmwareReadingRing() -> String {
+        isEnglish ? "Reading ring version…" : "正在读取灯环版本…"
+    }
+
+    static func firmwareUnknownRing() -> String {
+        isEnglish ? "Ring version unavailable" : "无法读取灯环版本"
+    }
+
+    // MARK: Display geometry
+
+    static func topologyName(_ topology: LedTopology) -> String {
+        switch topology {
+        case .ring: isEnglish ? "ring" : "灯环"
+        case .strip: isEnglish ? "strip" : "灯条"
+        }
+    }
+
+    static func powerCaption(lowLimit: Bool, pixels: Int, amps: String) -> String {
+        if isEnglish {
+            return lowLimit
+                ? "The limit is low; bright scenes will be dimmed noticeably. \(pixels) white LEDs draw about \(amps) A."
+                : "Frames scale down proportionally when the estimate exceeds the limit; \(pixels) white LEDs draw about \(amps) A."
+        }
+        return lowLimit
+            ? "上限偏低，亮画面会被明显压暗；\(pixels) 颗全白约 \(amps) A。"
+            : "估算电流超过上限时整帧等比压暗；\(pixels) 颗全白约 \(amps) A。"
+    }
+    // MARK: Rings
+
+    static func ringCount(_ connected: Int, _ total: Int) -> String {
+        isEnglish ? "\(connected)/\(total) online" : "\(connected)/\(total) 在线"
+    }
+
+    static func ringDefaultName(_ id: String) -> String {
+        isEnglish ? "Ring \(id)" : "灯环 \(id)"
+    }
+
+    static func unpairMessage(_ name: String) -> String {
+        isEnglish
+            ? "“\(name)” will stop receiving frames; if it is offline, the pairing clears the next time it connects."
+            : "「\(name)」将停止接收画面；如果它不在线，也会在下次连接时解除。"
+    }
+
 }

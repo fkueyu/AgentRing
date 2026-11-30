@@ -252,11 +252,8 @@
 
 "检查" = "Check";
 
-"USB 设备" = "USB device";
 
-"未检测到 USB 设备" = "No USB device found";
 
-"重新扫描串口" = "Rescan serial ports";
 
 "下载并刷写" = "Download & flash";
 
@@ -264,9 +261,7 @@
 
 "开始刷写" = "Start flashing";
 
-"只写入 app 分区（0x10000），保留 NVS / Wi-Fi；空白板或恢复场景请先用官网完整镜像。刷写期间不要断开 USB。" = "Writes only the app partition (0x10000) and keeps NVS/Wi-Fi. Use the full recovery image from the website for a blank board or recovery. Do not unplug USB while flashing.";
 
-"只写入 app 分区，保留 Wi-Fi 配置。刷写期间不要断开 USB。" = "Writes only the app partition and keeps Wi-Fi settings. Do not unplug USB while flashing.";
 
 "未检查" = "Not checked";
 
@@ -284,7 +279,6 @@
 
 "OTA 更新" = "OTA update";
 
-"USB 刷写" = "USB flash";
 
 "灯环已连接" = "Ring connected";
 
@@ -294,12 +288,126 @@
 
 "正在通过 Wi-Fi 写入…" = "Writing over Wi-Fi…";
 
-"OTA 通过 Wi-Fi 写入备用 app 分区并重启，保留 Wi-Fi/NVS；USB 只用于直发版恢复。更新期间不要断电断开网络。" = "OTA writes the inactive app partition over Wi-Fi and reboots, keeping Wi-Fi/NVS. USB is only for the direct build and recovery. Do not cut power or network during the update.";
 
 "通过 Wi-Fi 写入备用 app 分区并重启；保留 Wi-Fi/NVS。更新期间不要断电。" = "Writes the inactive app partition over Wi-Fi and reboots; Wi-Fi/NVS are preserved. Do not cut power during the update.";
 
-"通过 USB 写入 app 分区；保留 Wi-Fi/NVS。刷写期间不要断开 USB。" = "Writes the app partition over USB; Wi-Fi/NVS are preserved. Do not unplug USB while flashing.";
 
 "内置" = "Built-in";
 
 "App Store 版接入说明" = "App Store setup guide";
+
+"初始化控制器" = "Set up a controller";
+"新控制器先刷固件，再配网；已经预刷固件的控制器可以跳过第一步。" = "Flash a new controller first, then join it to Wi-Fi. A pre-flashed controller can skip the first step.";
+"刷入固件" = "Flash firmware";
+"用 USB-C 数据线连接控制器，在网页刷写器里选择串口并安装。只有裸板需要这一步。" = "Connect the controller with a USB-C data cable, then choose the serial port in the web flasher. Blank boards only.";
+"网页刷写器" = "Web flasher";
+"连接 Wi-Fi" = "Join Wi-Fi";
+"上电后连接 AgentRing-XXXX 热点，在打开的页面里选择 2.4 GHz 网络并保存。" = "After it reboots, join the AgentRing-XXXX hotspot and choose a 2.4 GHz network on the page that opens.";
+"配网页面" = "Setup page";
+"回到 App" = "Back in the app";
+"灯环会在这里自动出现；之后的固件升级用上面的 Wi-Fi OTA。" = "The ring appears here automatically; later firmware updates use the Wi-Fi OTA above.";
+"网页刷写器需要在 Chrome 或 Edge 中打开。" = "The web flasher needs Chrome or Edge.";
+
+"OTA 通过 Wi-Fi 写入备用 app 分区并重启，保留 Wi-Fi/NVS。更新期间不要断电断开网络。" = "OTA writes the inactive app partition over Wi-Fi and reboots, keeping Wi-Fi/NVS. Do not cut power or network during the update.";
+
+"已阻止降级：官网固件比灯环旧。" = "Downgrade blocked: the site firmware is older than the ring.";
+
+"上电后连接 AgentRing-XXXX 热点，在打开的页面里选择 2.4 GHz 网络，并确认灯的形态与灯珠数，保存。" = "After it reboots, join the AgentRing-XXXX hotspot, choose a 2.4 GHz network, confirm the LED shape and pixel count, and save.";
+
+"这就是灯此刻显示的内容，和硬件收到的是同一帧。" = "This is exactly what the light shows right now — the same frame the hardware receives.";
+
+"灯珠" = "LEDs";
+
+"修改" = "Edit";
+
+"灯珠几何" = "LED geometry";
+
+"写入后灯环会短暂重连，App 会自动读取新的颗数与形态。" = "The ring reconnects briefly after writing; the app then reads the new count and shape.";
+
+"形态" = "Shape";
+
+"灯条" = "Strip";
+
+"灯珠数量" = "Pixel count";
+
+"写入灯环" = "Write to ring";
+
+"写入失败，请确认灯环在线后重试。" = "Write failed. Check that the ring is online and try again.";
+
+"服务运行中" = "Service running";
+
+"服务未运行" = "Service offline";
+
+"未运行" = "Offline";
+
+"固件" = "Firmware";
+
+"官网" = "Site";
+
+"尚未检查官网固件" = "Site firmware not checked yet";
+
+"更新" = "Update";
+
+"接入新控制器…" = "Set up a controller…";
+
+"接入新控制器" = "Set up a controller";
+
+"灯环未连接。检查电源与 2.4 GHz Wi-Fi，或接入新控制器。" = "The ring is offline. Check its power and 2.4 GHz Wi-Fi, or set up a new controller.";
+
+"帮助与支持" = "Help & support";
+
+"打开" = "Open";
+
+"内置服务" = "Built-in service";
+
+"本地服务、灯环与偏好。" = "Local service, ring and preferences.";
+
+"灯环、服务与偏好。" = "Ring, service and preferences.";
+
+"立即生效。" = "Applies immediately.";
+
+"用合成会话展示完整界面，便于演示与审核。" = "Synthetic sessions show the full interface for demos and review.";
+
+"立即清空所有记录。" = "Clears every record immediately.";
+
+"服务" = "Service";
+
+"偏好" = "Preferences";
+
+"检查官网固件" = "Check site firmware";
+
+"灯环未连接。检查电源与 2.4 GHz Wi-Fi。" = "The ring is offline. Check its power and 2.4 GHz Wi-Fi.";
+
+/* Ring pairing and multi-ring management. */
+"配对灯环" = "Pair a ring";
+"配对灯环…" = "Pair a ring…";
+"给灯环断电，10 秒内重新上电，重复三次；它会出现在下面。配对后只有这台 Mac 能驱动它。" = "Unplug the ring, plug it back in within 10 seconds, and repeat three times; it will appear below. After pairing, only this Mac can drive it.";
+"正在搜索附近灯环，窗口持续 2 分钟。" = "Searching for nearby rings; this window stays open for 2 minutes.";
+"配对窗口未打开。" = "The pairing window is not open.";
+"停止搜索" = "Stop searching";
+"开始搜索" = "Start searching";
+"等待灯环出现…" = "Waiting for a ring…";
+"打开窗口后开始搜索附近灯环。" = "Open the window to start searching for nearby rings.";
+"配对" = "Pair";
+"重命名灯环" = "Rename ring";
+"灯环名称" = "Ring name";
+"保存" = "Save";
+"旧固件" = "Old firmware";
+"旧灯环" = "Legacy ring";
+"识别" = "Identify";
+"重命名…" = "Rename…";
+"修改灯珠…" = "Edit LEDs…";
+"更新固件…" = "Update firmware…";
+"忘记此灯环…" = "Forget this ring…";
+"忘记" = "Forget";
+"忘记这个灯环？" = "Forget this ring?";
+"有旧固件灯环尚未配对：先按旧方式更新固件，再配对。" = "A ring with old firmware is not paired yet: update it the old way first, then pair it.";
+"同一 Wi-Fi 下的灯环可分别配对；配对后只有这台 Mac 能驱动它。" = "Rings on the same Wi-Fi can be paired separately; after pairing, only this Mac can drive each one.";
+"灯环不在配对候选中" = "The ring is no longer in the pairing list.";
+"灯环没有确认配对" = "The ring did not confirm the pairing.";
+"灯环拒绝了配对" = "The ring refused the pairing.";
+"灯环在配对完成前断开" = "The ring disconnected before pairing finished.";
+"配对结果无法保存" = "The pairing could not be saved.";
+"灯环不在线" = "The ring is offline.";
+"服务未响应" = "The local service is not responding.";
+"操作失败" = "Something went wrong.";

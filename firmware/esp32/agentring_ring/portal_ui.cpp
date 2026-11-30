@@ -23,7 +23,8 @@ static String htmlEscape(const String &input) {
 }
 
 String portalPage(int scanCount, const String *ssids, const int *rssis,
-                      const String &apSsid, const IPAddress &apIp) {
+                      const String &apSsid, const IPAddress &apIp,
+                      uint16_t pixels, bool strip) {
   String page;
   page.reserve(4096);
   page += "<!doctype html><html lang=\"zh\"><head><meta charset=\"utf-8\">";
@@ -53,6 +54,17 @@ String portalPage(int scanCount, const String *ssids, const int *rssis,
   page += "<input name=\"manual\" placeholder=\"留空则使用上面选择\" autocomplete=\"off\" autocapitalize=\"off\">";
   page += "<label>密码</label>";
   page += "<input name=\"password\" type=\"password\" placeholder=\"开放网络留空\" autocomplete=\"off\">";
+  page += "<label>灯的形态</label><select name=\"shape\">";
+  page += "<option value=\"ring\"";
+  if (!strip) page += " selected";
+  page += ">灯环（圆形）</option>";
+  page += "<option value=\"strip\"";
+  if (strip) page += " selected";
+  page += ">灯条（直线）</option></select>";
+  page += "<label>灯珠数量（1–300）</label>";
+  page += "<input name=\"pixels\" type=\"number\" min=\"1\" max=\"300\" value=\"" +
+          String(pixels) + "\">";
+  page += "<p class=\"hint\">按实物填写：24 颗环填 24；60 颗/米的 1 米灯条填 60。</p>";
   page += "<button type=\"submit\">保存并连接</button>";
   page += "</form>";
   page += "<p class=\"hint\">热点：" + htmlEscape(apSsid) + " · 地址：http://" + apIp.toString() + "/</p>";

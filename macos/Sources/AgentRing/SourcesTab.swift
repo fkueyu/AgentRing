@@ -38,13 +38,11 @@ struct SourcesTab: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
 
-                    #if !DIRECT_BUILD
                     Link(destination: URL(string: "https://ainx.ink/agentring/support/")!) {
                         Label("App Store 版接入说明", systemImage: "arrow.up.right.square")
                             .font(.caption)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    #endif
                 }
                 .padding(.top, 18)
                 .padding(.bottom, 24)

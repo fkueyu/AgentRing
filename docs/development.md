@@ -111,6 +111,28 @@ arduino-cli compile --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=mi
 Do not commit `.bin` artifacts. If the serial command set or NVS keys change,
 update `docs/hardware.md` and `CHANGELOG.md`.
 
+## Pairing protocol and end-to-end tests
+
+The pairing contract is [Ring pairing protocol](pairing.md); change that document
+first, then both the firmware and the app.
+
+- Pure parsing/storage lives in `macos/AgentRingCore/Sources/AgentRingCore/`
+  (`StreamHello.swift`, `PairingLine.swift`, `PairingStore.swift`).
+- Unit tests are in `macos/AgentRingCore/Tests/AgentRingCoreTests/PairingCoreTests.swift`.
+- End to end without hardware: `scripts/pairing_e2e.py` starts a fake ring and
+  runs “window closed → reject, window open → knock → candidate pairing → frames
+  → reconnect → revoke → legacy frames”.
+
+```sh
+swift test --package-path macos/AgentRingCore
+swift build --package-path macos
+python3 scripts/pairing_e2e.py          # ports 1801/1802 by default
+AGENTRING_E2E_HTTP_PORT=1811 AGENTRING_E2E_STREAM_PORT=1812 python3 scripts/pairing_e2e.py
+```
+
+`--keep-data` keeps the temporary data directory, `--verbose` prints detailed
+logs.
+
 ## Style and commits
 
 - Two-space JavaScript, four-space Swift, two-space C++.
@@ -122,8 +144,9 @@ update `docs/hardware.md` and `CHANGELOG.md`.
 
 ## Documentation
 
-- `README.md` (Chinese) and `README.en.md` (English) are the entry points and
-  quick start; keep both in sync with the UI.
+- `README.md` (Chinese) and `README.en.md` (English) are the public entry points:
+  website, App Store download, supported hardware and usage. Keep both in sync;
+  build and contributor details belong in this directory, not on the README.
 - `docs/installation.md` / `docs/installation.zh.md` own deployment, upgrade,
   uninstall and setup troubleshooting; `docs/usage.md` / `docs/usage.zh.md` own
   the interface and daily behaviour.
@@ -146,4 +169,7 @@ update `docs/hardware.md` and `CHANGELOG.md`.
    (`/health.version`).
 4. Firmware compile; flash and verify `/health` `streamFrames ≈ 30/s`.
 5. Refresh the screenshots and any doc that mentions the version or the UI.
-6. Tag the release; attach a zipped `AgentRing.app` if distributing.
+6. Tag the source for history; publish firmware through the website's flasher
+   manifest (see `scripts/build-firmware.mjs`). Do not attach app builds to a
+   GitHub release — the app ships through the Mac App Store and the repository
+   hosts source code and documentation only.

@@ -1,7 +1,7 @@
 # App Store 素材
 
 这里放 AgentRing 的 Mac App Store 截图和本地化元数据。截图是 2560 × 1600 PNG，
-每种语言三页：预览、灯光、通用。截图取自 App Store 构建，并开启了演示模式。
+每种语言三页：预览、灯光、通用。截图取自 App，并开启了演示模式；App Store 构建的界面一致。
 
 完整可复制版本（含分类、年龄分级、隐私、出口合规和审核联系人）在
 [`listing/zh-Hans/listing.md`](listing/zh-Hans/listing.md)。下面的文本文件是同一份
@@ -14,7 +14,7 @@
 - `support_url.txt`、`marketing_url.txt`、`privacy_url.txt`
 - `release_notes.txt`、`review_notes.txt`
 
-App 版本：**0.9.0**。
+App 版本：**0.10.0**。
 
 上传前：
 
@@ -30,4 +30,12 @@ App 版本：**0.9.0**。
 7. 提交时附上审核备注，尤其演示模式步骤。
 
 App Store target 带 App Sandbox、Hardened Runtime、网络 client/server，没有 USB
-entitlement。固件更新走 OTA。直发构建（`./macos/build.sh`）保留 USB 刷写用于恢复。
+entitlement。所有构建的固件更新都走 OTA；空白板与救砖用
+<https://ainx.ink/agentring/flash/>。直发构建（`./macos/build.sh`）功能一致。
+
+`com.apple.security.network.server` 是刻意保留的：App 在 TCP 7802 监听，因为灯环
+会主动连上来（Bonjour `_agentring._tcp`）；7801 则只绑定 127.0.0.1，供自带界面和 CLI
+hooks 使用。0.9.0 提交时 App Review 把它判成“声明了但没用到”，回复内容与验证步骤见
+[`app-review-entitlement-reply.md`](app-review-entitlement-reply.md)，同样的说明也是
+`metadata/*/review_notes.txt` 的第一段。不要为了消除警告删掉这个 entitlement——删了灯环
+和 hooks 都会失效。

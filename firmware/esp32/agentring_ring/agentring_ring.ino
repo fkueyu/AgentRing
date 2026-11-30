@@ -1,14 +1,23 @@
-// AgentRing 固件：ESP32-C3 + 24 颗 WS2812B
+// AgentRing 固件：ESP32-C3 + WS2812B 灯环/灯条
 //
-// 只做一件事：拉取电脑上 AgentRing 服务的 /frame（72 字节 RGB），转成 GRB 推给灯环。
+// 只做一件事：拉取电脑上 AgentRing 服务的帧（默认 24 颗，NVS 可配 1–300 颗），
+// 转成 GRB 推给灯环。颗数与形态（环/条）在配网门户或串口 `geometry` 里设置。
 // 布局、配色、亮度、gamma 都在电脑侧计算（见 macos/AgentRingCore/Sources/AgentRingCore/FrameRenderer.swift），
 // 所以换配色或动效不用重新烧录。
 //
 // Wi-Fi 不写死在代码里：
-//   - 没有配置或连不上时，开一个临时热点 AgentRing-XXXX（开放），
+//   - 没有配置或连不上时，开一个临时热点 AgentRing-<ring_id>（开放），
 //     手机连上后会自动弹出配网页（或手动打开 http://192.168.4.1/）。
 //   - 配置保存在 NVS，重新烧录固件也不会丢。
-//   - 串口 115200 也保留 wifi / wifi status / wifi clear / wifi portal / reboot / info。
+//   - 串口 115200 也保留 wifi / wifi status / wifi clear / wifi portal /
+//     pair / pair clear / reboot / info。
+//
+// 身份与配对（见 docs/pairing.zh.md）：
+//   - ring_id 取 MAC 低 4 字节（8 位 hex），mDNS 主机名 agentring-<id>，
+//     实例名与热点 SSID 都是 AgentRing-<id>。
+//   - 未配对时蓝灯呼吸，每 5 s 敲一次同一子网里开了配对窗口的 Mac；
+//     配对成功后白闪 3 次并转正常。
+//   - 10 秒内连续上电 3 次清配对：方便灯环离线时也能被“忘记”。
 
 #include <WiFi.h>
 #include <Preferences.h>
@@ -16,6 +25,8 @@
 #include <DNSServer.h>
 
 #include "config.h"
+#include "geometry.h"
+#include "identity.h"
 #include "leds.h"
 #include "portal_ui.h"
 #include "ring_client.h"
@@ -124,6 +135,38 @@ static bool connectWifi(bool keepAp = false) {
   return ok;
 }
 
+// MARK: - 断电重置（10 秒内连续上电 3 次）
+
+static uint8_t s_bootCount = 0;
+static bool s_bootArmed = false;        // boot_count 还在“快速上电窗口”里
+static uint32_t s_bootWindowStart = 0;
+
+// setup() 里 +1：攒够 3 次就在还没连 Wi-Fi 前清配对并重启。
+static void bootCountCheck() {
+  s_bootCount = s_prefs.getUChar("boot_count", 0);
+  s_bootCount = s_bootCount >= 255 ? 0 : (uint8_t)(s_bootCount + 1);
+  if (s_bootCount >= BOOT_RESET_COUNT) {
+    Serial.printf("boot: %u quick power cycles, clearing pairing and rebooting\n",
+                  (unsigned)s_bootCount);
+    ringPairClear();
+    s_prefs.putUChar("boot_count", 0);
+    delay(300);  // 让串口日志发出去
+    ESP.restart();
+    return;
+  }
+  s_prefs.putUChar("boot_count", s_bootCount);
+  s_bootArmed = true;
+  s_bootWindowStart = millis();
+}
+
+// loop() 里跑够 10 s 就清零，正常 OTA 重启（开机远早于 10 s）不会被误判。
+static void bootCountExpire(uint32_t now) {
+  if (!s_bootArmed) return;
+  if ((uint32_t)(now - s_bootWindowStart) < BOOT_RESET_WINDOW_MS) return;
+  s_bootArmed = false;
+  s_prefs.putUChar("boot_count", 0);
+}
+
 // MARK: - 扫描与串口配置
 
 static void scanWifi() {
@@ -200,7 +243,8 @@ static bool serialConfig() {
 
 static void handlePortalRoot() {
   s_web.send(200, "text/html; charset=utf-8",
-              portalPage(s_scanCount, s_scanSsid, s_scanRssi, s_apSsid, WiFi.softAPIP()));
+              portalPage(s_scanCount, s_scanSsid, s_scanRssi, s_apSsid, WiFi.softAPIP(),
+                         geometryCount(), geometryIsStrip()));
 }
 
 static void stopPortal();
@@ -215,6 +259,12 @@ static void handlePortalSave() {
     s_web.send(400, "text/html; charset=utf-8", resultPage(false, "请选择或输入 Wi-Fi 名称。"));
     return;
   }
+
+  uint16_t pixels = (uint16_t)s_web.arg("pixels").toInt();
+  if (pixels == 0) pixels = geometryCount();
+  bool strip = s_web.arg("shape") == "strip";
+  geometrySet(pixels, strip ? LED_SHAPE_STRIP : LED_SHAPE_RING, true);
+  ringReset();
 
   saveWifiConfig(ssid, pass);
   bool ok = connectWifi(true);
@@ -241,10 +291,8 @@ static void startPortal() {
   showConfigMode(millis());
   scanWifi();
 
-  uint64_t chip = ESP.getEfuseMac();
-  char suffix[5];
-  snprintf(suffix, sizeof(suffix), "%04X", (unsigned)(chip & 0xFFFF));
-  s_apSsid = String(AP_SSID_PREFIX) + "-" + suffix;
+  // 所有环共用一个 SSID 会撞名，改用唯一 ring_id：AgentRing-65123456。
+  s_apSsid = ringApSsid();
 
   WiFi.mode(WIFI_AP_STA);
   // Keep the setup AP off channel 1 by default: many 2.4 GHz routers use it,
@@ -308,15 +356,71 @@ static void handleSerialCommand(String line) {
     WiFi.disconnect(true);
     ringStopMdns();
     Serial.println("wifi cleared. Type 'wifi' or 'wifi portal' to configure.");
+  } else if (cmd == "pair" || cmd == "pair status") {
+    Serial.printf("pair: %s\n", ringPaired() ? "paired" : "unpaired");
+    Serial.printf("ring id: %s\n", ringId());
+    Serial.printf("mDNS: %s.local / %s\n", ringMdnsHostname().c_str(),
+                  ringMdnsInstance().c_str());
+    if (ringPaired()) {
+      Serial.printf("host: %s\n", ringPairHost());
+    } else {
+      Serial.println("host: (none; knocking every 5 s while a pair window is open)");
+    }
+  } else if (cmd == "pair clear") {
+    ringPairClear();
+    s_prefs.putUChar("boot_count", 0);
+    Serial.println("pair: cleared, rebooting...");
+    delay(200);
+    ESP.restart();
   } else if (cmd == "info") {
-    Serial.printf("LED: GPIO%d x%d, frame %dms\n", LED_GPIO, LED_COUNT, FRAME_INTERVAL_MS);
+    Serial.printf("fw: %s  ring id: %s\n", AGENTRING_FW_VERSION, ringId());
+    Serial.printf("mDNS: %s.local / %s\n", ringMdnsHostname().c_str(),
+                  ringMdnsInstance().c_str());
+    Serial.printf("pair: %s\n", ringPaired() ? "paired" : "unpaired");
+    if (ringPaired()) Serial.printf("pair host: %s\n", ringPairHost());
+    Serial.printf("LED: GPIO%d x%u (%s), frame %dms\n", LED_GPIO, (unsigned)geometryCount(),
+                  geometryShapeName(), FRAME_INTERVAL_MS);
     printWifiStatus();
+  } else if (cmd == "geometry" || cmd.startsWith("geometry ")) {
+    if (cmd == "geometry") {
+      Serial.printf("geometry: %u x WS2812B (%s)\n", (unsigned)geometryCount(),
+                    geometryShapeName());
+      Serial.println("usage: geometry <1-300> <ring|strip>");
+    } else {
+      String rest = line.substring(String("geometry ").length());
+      rest.trim();
+      int space = rest.indexOf(' ');
+      String countText = space < 0 ? rest : rest.substring(0, space);
+      String shapeText = space < 0 ? "" : rest.substring(space + 1);
+      shapeText.trim();
+      shapeText.toLowerCase();
+      int value = countText.toInt();
+      if (value < 1 || value > LED_MAX_COUNT) {
+        Serial.printf("invalid count; use 1-%d\n", LED_MAX_COUNT);
+        return;
+      }
+      LedShape shape = geometryShape();
+      if (shapeText == "strip") {
+        shape = LED_SHAPE_STRIP;
+      } else if (shapeText == "ring") {
+        shape = LED_SHAPE_RING;
+      } else if (shapeText.length()) {
+        Serial.println("shape must be ring or strip");
+        return;
+      }
+      geometrySet((uint16_t)value, shape, true);
+      ringReset();
+      Serial.printf("geometry: %u x WS2812B (%s)\n", (unsigned)geometryCount(),
+                    geometryShapeName());
+    }
   } else if (cmd == "reboot") {
     Serial.println("rebooting...");
     delay(100);
     ESP.restart();
   } else if (cmd == "help") {
-    Serial.println("commands: wifi | wifi portal | wifi status | wifi clear | info | reboot");
+    Serial.println(
+        "commands: wifi | wifi portal | wifi status | wifi clear | geometry | pair | pair clear | "
+        "info | reboot");
   } else {
     Serial.println("unknown command; type 'help'");
   }
@@ -343,19 +447,30 @@ static void pollSerial() {
 void setup() {
   Serial.begin(115200);
   delay(200);
+  geometryBegin();
   ledsBegin();
   showBootAnimation();
 
+  identityBegin();
   Serial.println("\nAgentRing ring firmware");
-  Serial.printf("LED: GPIO%d x%d, frame %dms\n", LED_GPIO, LED_COUNT, FRAME_INTERVAL_MS);
-  Serial.println("commands: wifi | wifi portal | wifi status | wifi clear | info | reboot");
+  Serial.printf("fw: %s  ring id: %s\n", AGENTRING_FW_VERSION, ringId());
+  Serial.printf("mDNS: %s.local (%s)\n", ringMdnsHostname().c_str(),
+                ringMdnsInstance().c_str());
+  Serial.printf("LED: GPIO%d x%u (%s), frame %dms\n", LED_GPIO, (unsigned)geometryCount(),
+                geometryShapeName(), FRAME_INTERVAL_MS);
+  Serial.println(
+      "commands: wifi | wifi portal | wifi status | wifi clear | geometry | pair | pair clear | "
+      "info | reboot");
 
   loadWifiConfig();
+  ringBegin();       // 读 NVS 里的配对状态
+  bootCountCheck();  // 10 s 内第 3 次上电会清配对并重启
   if (!connectWifi()) startPortal();
 }
 
 void loop() {
   uint32_t now = millis();
+  bootCountExpire(now);
   pollSerial();
 
   if (s_portal) {
@@ -405,6 +520,17 @@ void loop() {
     s_appLostAt = 0;
     s_lastLinkDraw = 0;
     s_linkOff = false;
+    return;
+  }
+
+  // 未配对：蓝色呼吸等配对窗口（§8），不进入 30 s 熄灭逻辑。
+  if (!ringPaired()) {
+    s_appLostAt = 0;
+    s_linkOff = false;
+    if (now - s_lastLinkDraw >= FRAME_INTERVAL_MS) {
+      s_lastLinkDraw = now;
+      showPairingWait(now);
+    }
     return;
   }
 

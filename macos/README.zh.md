@@ -34,8 +34,8 @@ AppIcon asset catalog、隐私清单和两套本地化。`build.sh` 仍用于直
 `AgentRingCore` 使用 Swift 6 语言模式；测试命令为
 `swift test --package-path macos/AgentRingCore`。
 
-**还不能提交审核：** 自包含服务已经内嵌，App Store 版通过 Wi-Fi OTA 更新固件；直发版/
-恢复工具另有已验证的原生 USB 刷写。App 内一键 hook 安装（沙盒）、签名、TestFlight 和
+**还不能提交审核：** 自包含服务已经内嵌，通过 Wi-Fi OTA 更新固件；空白板与救砖用官网
+网页刷写器。App 内一键 hook 安装（沙盒）、签名、TestFlight 和
 审核说明仍待完成。
 
 | 文件 | 职责 |

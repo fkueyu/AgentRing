@@ -130,24 +130,37 @@ hook 安装使用仓库命令（`npm run install:codex` / `npm run install:claud
 | GET | `/preview?state=&effect=` | 一次性 72 字节合成帧；仅 loopback |
 | POST | `/preview` | 把 `{state, effect, ttlMs}` 镜像到灯环直到 TTL 过期；仅 loopback |
 | DELETE | `/preview` | 撤销预览，恢复实时帧；仅 loopback |
-| GET | `/health` | 存活、service 版本、会话数、帧/流计数、当前 preview |
+| GET | `/rings` | 已配对灯环列表（含 legacy 条目） |
+| GET | `/pairing` | 配对窗口状态与候选灯环 |
+| POST | `/pairing/open` | `{seconds}` 打开配对窗口（30–600 秒，默认 120） |
+| POST | `/pairing/close` | 关闭窗口，拒绝未完成的候选 |
+| POST | `/pairing/accept` | `{id,name}` 配对选中候选；等灯环确认后写入 `rings.json` |
+| POST | `/rings/unpair` | `{id}` 忘记灯环：在线先调灯环 `/unpair`，离线记 `revoked` |
+| POST | `/rings/rename` | `{id,name}` 重命名 |
+| POST | `/rings/identify` | `{id}` 让灯环闪 5 次 |
+| GET | `/health` | 存活、service 版本、会话数、帧/流计数、`hostId`/`hostName`/`pairing`/`rings[]`、当前 preview |
 | TCP | `:7802` | 原始帧流：每 33 ms 一帧 72 字节，长连接 |
-| HTTP | 灯环 `:8080` | 固件 OTA（`POST /ota` + `X-AgentRing-Token`，`GET /version`）；仅 Wi-Fi/局域网 |
+| HTTP | 灯环 `:8080` | 固件 OTA（`POST /ota` + `X-AgentRing-Token`，`GET /version`）、`GET /pair`、`POST /identify`、`POST /unpair`；仅 Wi-Fi/局域网 |
 
 `/capabilities` 返回 `{version: 2, standby, accents, standbyPalettes, effects}`。
 `accents` / `standbyPalettes` 是 option 列表，`kind` 为 `state`、`source`、`mono`、
 `ramp` 或 `hue`。
 
 `/health` 还包含 `version`、`preview`、`frames`、`lanFrames`、`lanLastFrameAt`、
-`lanLastFrameFrom`、`lastFrameAt`、`lastFrameFrom`，以及 `streamClients`、
-`streamFrames`、`streamLastFrameAt`、`streamLastFrameFrom`。App 用 stream 计数判断
-灯环在线。
+`lanLastFrameFrom`、`lastFrameAt`、`lastFrameFrom`、`hostId`、`hostName`、
+`pairing:{open,until}`、`rings[]`（元素含 `id,name,pixels,shape,connected,ip,
+lastFrameAt,lastSeen,legacy`），以及 `streamClients`、`streamFrames`、
+`streamLastFrameAt`、`streamLastFrameFrom`。App 用 stream 计数判断灯环在线，
+用 `rings[]` 判断每个环的归属与在线。
 
 HTTP 绑定 `127.0.0.1:7801`（仅 loopback）；TCP 帧流绑定 `0.0.0.0:7802`，供局域网
 灯环连接。没有鉴权或 TLS，见 [SECURITY.md](../SECURITY.md)。
 
 ## 持久化与安全
 
+- 配对身份在 `identity.json`（`hostId`），已配对灯环在 `rings.json`
+  （id/name/secret/pixels/shape/lastIp/pairedAt/lastSeen），离线忘记的 id 在
+  `revoked` 里保留 7 天；都原子写入。格式见 [配对协议](pairing.zh.md#3-持久化)。
 - 配置在 `POST /config` 和 reset 时原子写入。
 - 会话在事件后 400 ms 序列化到 `state.json`；心跳不会每个 tick 都写盘。重启后恢复。
 - 服务在 App 进程内，没有 daemon 日志、launchd 任务或独立进程。

@@ -22,7 +22,9 @@ Swift Package Manager (`Package.swift`) and packaged/ad-hoc signed by
 
 `project.yml` is the source of truth for the Xcode App Store target; the
 generated `AgentRing.xcodeproj` is committed so Xcode and CI do not need
-XcodeGen. Regenerate it after editing the spec:
+XcodeGen. Regenerate it after editing the spec, and after adding or removing
+files under `Sources/AgentRing/` or `Resources/` — the project lists files
+explicitly, so a stale `.xcodeproj` will not see them:
 
 ```sh
 cd macos
@@ -33,15 +35,23 @@ xcodebuild -project AgentRing.xcodeproj -scheme AgentRing \
 
 The target adds App Sandbox + Hardened Runtime, network client/server
 entitlements, the app icon asset catalog, the privacy manifest and both
-localizations. `build.sh` remains the direct-download build. The app and
-`AgentRingCore` are Swift 6 language mode; run its tests with
-`swift test --package-path macos/AgentRingCore`.
+localizations. The server entitlement is required: the ring connects inbound on
+TCP 7802 and the embedded API listens on 127.0.0.1:7801. Rationale and the App
+Review reply are in
+[`AppStore/app-review-entitlement-reply.md`](AppStore/app-review-entitlement-reply.md).
+`build.sh` produces the local development build (same feature set as the App
+Store target, without the sandbox), and `AgentRingCore` is Swift 6 language
+mode; run its tests with
+`swift test --package-path macos/AgentRingCore`. The app has no USB flasher:
+blank boards and recovery use the web flasher at
+<https://ainx.ink/agentring/flash/>, and the app only updates over Wi-Fi OTA.
+CI asserts the binary contains no serial code.
 
 **Not submission-ready yet:** this target is scaffolding for the App Store. The
-self-contained service is now embedded in the app, so the runtime no longer uses
-Node or launchd. The App Store build updates firmware over Wi-Fi OTA; the
-direct/recovery build also has native USB flashing. In-app hook installation for
-a sandboxed build, signing, TestFlight and review notes are still pending.
+self-contained service is embedded in the app, so the runtime no longer uses
+Node or launchd, and every build updates firmware over Wi-Fi OTA. In-app hook
+installation for a sandboxed build, signing, TestFlight and review notes are
+still pending.
 
 | File | Responsibility |
 |---|---|
@@ -53,8 +63,8 @@ a sandboxed build, signing, TestFlight and review notes are still pending.
 | `Sources/AgentRing/LightingTab.swift` | Lighting studio shell: live rail, section bar and overview cards |
 | `Sources/AgentRing/LightingPanels.swift` | Display / standby / layout / states panels; accent palette + per-state effect/speed; previews are mirrored through `POST /preview` |
 | `Sources/AgentRing/SourcesTab.swift` | Install/connection status per agent (via `/sources`), on-ring toggles and colour wells |
-| `Sources/AgentRing/GeneralTab.swift` | Service/ring diagnostics, OTA/USB firmware and maintenance |
-| `Sources/AgentRing/FirmwareUpdater.swift` | Manifest fetch, SHA-256 verification, OTA and direct-build USB flashing |
+| `Sources/AgentRing/GeneralTab.swift` | Service/ring diagnostics, OTA firmware and maintenance |
+| `Sources/AgentRing/FirmwareUpdater.swift` | Manifest fetch, SHA-256 verification and OTA |
 | `AgentRingCore/` | Swift 6 core: state machine, v3 config and frame renderer with 42 tests |
 | `Sources/AgentRing/EmbeddedService.swift` | In-process HTTP 7801/TCP 7802, preview, persistence and source probe |
 | `Sources/AgentRing/HTTPServer.swift` | Loopback HTTP/1.1 server |

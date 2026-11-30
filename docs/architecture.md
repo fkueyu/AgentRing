@@ -103,13 +103,13 @@ the ESP32 RMT peripheral.
 - A minimal loopback HTTP/1.1 server (`HTTPServer.swift`, port 7801). It accepts
   one request per connection; the clients are the app, hooks and local adapters.
 - A TCP frame server (`FrameStreamServer.swift`, port 7802) that advertises
-  `_agentring._tcp` over Bonjour and pushes a frame every 33 ms while clients are
-  connected.
+  `_agentring._tcp` over Bonjour with the Mac's `host_id` in its TXT record, and
+  pushes a frame every 33 ms to paired clients using each client's own geometry;
+  unpaired rings are listed as candidates while a pairing window is open.
 - Firmware updates (`FirmwareUpdater.swift`): manifest fetch and SHA-256
-  verification. App Store builds use a token-protected Wi-Fi OTA endpoint on the
-  ring (`min_spiffs` dual app slots); the direct/recovery build also has native
-  USB flashing (`ESPSerialFlasher.swift`) with USB-JTAG reset, ROM SPI setup,
-  1 KB block writes and hard reset.
+  verification, then a token-protected Wi-Fi OTA into the ring's inactive
+  `min_spiffs` slot. Every build shares this path; a blank board or recovery
+  uses the website's web flasher (ESP Web Tools, merged image).
 - `/ingest`, `/state`, `/config`, `/capabilities`, `/sources`, `/preview`,
   `/frame`, `/health` and `/forget` endpoints. The firmware updater is an app
   concern, not an HTTP route.
@@ -119,9 +119,39 @@ separate process to install, restart or supervise. The app's “Restart service�
 button stops and restarts the in-process servers.
 
 Security: HTTP is loopback-only; the TCP frame stream is LAN-visible so the ring
-can connect. There is no authentication or TLS; use a trusted network. The
-service stores no agent contents beyond the short session metadata shown on the
-Preview page.
+can connect, and paired clients are verified with their pairing secret (the v1
+legacy path is not verified). There is no TLS; pairing only prevents mis-pairing
+and cross-talk, not an active attacker. Use a trusted network. The service stores
+no agent contents beyond the short session metadata shown on the Preview page.
+
+## Ring pairing and multiple rings
+
+Each ring derives a stable 8-character `ring_id` from `ESP.getEfuseMac()`; the Mac
+generates and persists a `host_id` (UUID) on first launch. The Mac advertises
+`id/name/v=2` in its `_agentring._tcp` TXT record, the ring advertises
+`id/px/sh/fw/st`; TXT is discovery only and never carries trust.
+
+- **Pairing**: an unpaired ring knocks on candidate Macs in the same subnet (hello
+  v2 `state=unpaired`). An ordinary Mac replies `reject`; a Mac with an open
+  pairing window replies `wait` and lists the ring under General → Ring. When the
+  user picks it, the Mac sends `pair host/secret`; the ring saves NVS, blinks white
+  three times and reconnects; the Mac writes `rings.json`.
+- **Daily connection**: the ring only connects to the Mac whose TXT `id` equals its
+  `pair_host`, sends hello v2 with its secret, and receives frames only after the
+  Mac verifies it. `rings[]` in `/health` is the single source of truth for
+  multiple rings.
+- **Multiple rings and geometry**: one Mac can pair several rings; the 30 fps pump
+  renders per client `(pixels, shape)` and distributes accordingly. Geometry lives
+  in ring NVS and is edited through the ring's `POST /geometry`.
+- **Compatibility**: v1 rings keep receiving frames but are never claimed; the app
+  labels them “Legacy ring” and guides the OTA.
+- **Reset**: “Forget” in the app prefers an online `POST /unpair`; offline it records
+  `revoked` until the ring reconnects. The physical reset is three power cycles
+  within ten seconds.
+
+Protocol details (NVS keys, line format, state machine, timeouts, acceptance
+matrix) are in [Ring pairing protocol](pairing.md); tradeoffs in
+[ADR-011](decisions.md).
 
 ## Source detection
 

@@ -28,6 +28,18 @@ const cli = process.env.ARDUINO_CLI
 const fqbn = 'esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs'
 const version = readFileSync(join(root, 'VERSION'), 'utf8').trim()
 const sketch = join(root, 'firmware/esp32/agentring_ring')
+
+// The manifest version and the firmware's own /version must agree, otherwise
+// the app would keep offering an update that never changes the reported version.
+const configSource = readFileSync(join(sketch, 'config.h'), 'utf8')
+const configVersion = configSource.match(/#define\s+AGENTRING_FW_VERSION\s+"([^"]+)"/)?.[1]
+if (configVersion !== version) {
+  console.error(
+    `config.h AGENTRING_FW_VERSION is ${configVersion ?? 'missing'}, expected ${version} (root VERSION).`
+  )
+  console.error('Bump firmware/esp32/agentring_ring/config.h before releasing.')
+  process.exit(1)
+}
 const work = mkdtempSync(join(tmpdir(), 'agentring-fw-'))
 const buildDir = join(work, 'build')
 const outDir = join(work, 'out')

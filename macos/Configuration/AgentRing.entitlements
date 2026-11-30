@@ -4,8 +4,15 @@
 <dict>
   <key>com.apple.security.app-sandbox</key>
   <true/>
+  <!-- Outbound only: firmware manifest and image from https://ainx.ink. -->
   <key>com.apple.security.network.client</key>
   <true/>
+  <!-- Inbound listeners, both required by shipping features:
+       TCP 7802 — the paired ESP32-C3 ring connects here and reads the
+       72-byte frame stream (Bonjour _agentring._tcp); the app never dials
+       the ring, so without this entitlement the hardware gets no frames.
+       HTTP 7801 — bound to 127.0.0.1 only; the app's own UI polls it and
+       user-installed CLI hooks POST /ingest. See AppStore/README.md. -->
   <key>com.apple.security.network.server</key>
   <true/>
 </dict>

@@ -215,3 +215,40 @@ labels this), any loopback client can change what the ring shows (there is one
 local user), and the frame source checks one expiry per tick. The preview still
 runs through the normal renderer, so gamma, the current limit and night mode
 apply exactly as they do live.
+
+## ADR-011: One ring, one Mac, paired explicitly; mDNS only discovers addresses
+
+**Status:** accepted, 2026-11-29.
+
+With a second ring or a second Mac on the same LAN, the original design (a fixed
+Bonjour service name `AgentRing` plus “take the first same-subnet address”) made
+rings get claimed randomly: whoever answered first won, so in a team switching
+Macs could connect to a colleague's ring and OTA/geometry hit whoever connected
+last. mDNS only answers “who is advertising”, not “who owns this ring”.
+
+| Option | Tradeoff |
+|---|---|
+| Fixed service name, pick the closest by RTT/signal (rejected) | Zero setup, but ownership is still a guess; unsolvable for two Macs on one desk |
+| One random service name per Mac, pair by room/acoustics (rejected) | Unrealistic; needs extra sensors and a model |
+| Explicit pairing plus stable identities (adopted) | One manual pairing per ring; afterwards deterministic, revocable and multi-ring; old firmware needs migration |
+
+**Decision:** separate identity from ownership. Each ring derives a stable
+`ring_id` from its MAC; each Mac persists a random `host_id`. Both exchange
+identities through mDNS TXT records, but trust is only decided by the `secret`
+handed out during pairing. Unpaired rings knock; only a Mac with an open pairing
+window keeps the connection and lists the ring as a candidate, and the `pair`
+line is sent only after the user picks it. Paired rings connect only to the Mac
+whose TXT `id` equals their `pair_host`. The Mac persists `rings.json`, supports
+several rings, identify and forget; forget tries the online `/unpair` first and
+otherwise records `revoked` so the ring clears itself on its next connection. Old
+v1 firmware keeps receiving frames but is never auto-claimed; the app labels it
+“Legacy ring” and points at the OTA. The full protocol is in
+[`pairing.md`](pairing.md).
+
+**Tradeoffs:** team users need one manual pairing (and one more per extra Mac); a
+copied or restored `rings.json` can leave two Macs with the same `host_id`, in
+which case the ring connects to whichever answers first (the docs say how to fix
+it); the protocol is still unencrypted, keeping ADR-004's trusted-LAN posture: it
+prevents mis-pairing and cross-talk, not an active attacker. In return, once
+paired, ownership no longer depends on network timing, and OTA/geometry/identify
+can be addressed per ring.

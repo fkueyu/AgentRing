@@ -86,19 +86,40 @@ snapshot + config + `now` 进，72 字节 RGB 出。
 - 一个极简 loopback HTTP/1.1 服务（`HTTPServer.swift`，7801）。每个连接一个请求，
   客户端是 App、hooks 和本地适配器。
 - 一个 TCP 帧服务（`FrameStreamServer.swift`，7802），通过 Bonjour 广播
-  `_agentring._tcp`，有客户端时每 33 ms 推一帧。
-- 固件更新（`FirmwareUpdater.swift`）：manifest 获取和 SHA-256 校验。App Store 版
-  走灯环上的 token 保护 Wi-Fi OTA（`min_spiffs` 双 app 槽）；直发版/恢复工具另有
-  ESP32-C3 原生 USB 刷写（`ESPSerialFlasher.swift`：USB-JTAG 复位、ROM SPI 配置、
-  1KB 块写入和硬复位）。
+  `_agentring._tcp`（TXT 带 `host_id`），只向已配对客户端按各自几何推帧；未配对灯环在
+  配对窗口内登记为候选。
+- 固件更新（`FirmwareUpdater.swift`）：manifest 获取、SHA-256 校验，再用 token 保护的
+  Wi-Fi OTA 写入灯环的 `min_spiffs` 备用槽。所有构建共用这一条路径；空白板与救砖用
+  官网网页刷写器（ESP Web Tools，整片 merged 镜像）。
 - `/ingest`、`/state`、`/config`、`/capabilities`、`/sources`、`/preview`、
   `/frame`、`/health`、`/forget`。
 
 服务在 `AppDelegate.applicationDidFinishLaunching` 启动；没有独立进程需要安装、
 重启或监管。App 的“重启服务”按钮只是停再启进程内服务。
 
-安全：HTTP 只绑 loopback；TCP 帧流对局域网开放，供灯环连接。没有鉴权或 TLS，
-只在可信网络使用。服务不保存 agent 内容，只保留预览页需要的短会话元数据。
+安全：HTTP 只绑 loopback；TCP 帧流对局域网开放，供灯环连接，并按配对 secret 校验已配对
+客户端（旧固件 v1 兼容路径不校验）。没有 TLS，只防误配/串台，不防主动攻击，只在可信
+网络使用。服务不保存 agent 内容，只保留预览页需要的短会话元数据。
+
+## 灯环配对与多环
+
+每个灯环从 `ESP.getEfuseMac()` 生成稳定的 8 位 `ring_id`，Mac 首次启动生成并持久化
+`host_id`（UUID）。Mac 在 `_agentring._tcp` 的 TXT 里带 `id/name/v=2`，灯环的 TXT
+带 `id/px/sh/fw/st`；TXT 只用于地址发现，不承担信任。
+
+- **配对**：未配对灯环在同网段主动“敲门”（hello v2 `state=unpaired`）。普通 Mac 回
+  `reject`；App 开着配对窗口的 Mac 回 `wait` 并在「通用 → 灯环」列出候选。用户选中后
+  Mac 下发 `pair host/secret`，灯环存 NVS、白闪 3 次并重连；Mac 落库 `rings.json`。
+- **日常连接**：灯环只连 TXT `id` 等于自己 `pair_host` 的 Mac，hello v2 带 secret，
+  Mac 校验通过才回 `ok` 并推帧。`/health` 的 `rings[]` 是多环的唯一数据源。
+- **多环与几何**：一台 Mac 可配多个灯环，30 fps 泵按每个客户端 hello 的
+  `(pixels, shape)` 渲染并分发；几何以灯环 NVS 为准，编辑走灯环 `POST /geometry`。
+- **兼容**：v1 灯环仍能收帧但不被认领，App 标为“旧灯环”并引导 OTA。
+- **重置**：App 内“忘记”优先在线 `POST /unpair`，离线则记 `revoked` 等灯环下次连接；
+  物理重置是 10 秒内连续断电重插 3 次。
+
+协议细节（NVS 键、行格式、状态机、超时、验收矩阵）见
+[灯环配对协议](pairing.zh.md)，取舍见 [ADR-011](decisions.zh.md)。
 
 ## 来源检测
 

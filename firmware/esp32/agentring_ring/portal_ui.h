@@ -6,5 +6,6 @@
 #include <IPAddress.h>
 
 String portalPage(int scanCount, const String *ssids, const int *rssis,
-                  const String &apSsid, const IPAddress &apIp);
+                  const String &apSsid, const IPAddress &apIp,
+                  uint16_t pixels, bool strip);
 String resultPage(bool ok, const String &message);

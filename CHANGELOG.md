@@ -4,7 +4,75 @@ All notable changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.10.0] - 2026-11-30
+
+### Added
+
+- Ring pairing and multiple rings per Mac. Every ring gets a stable id derived
+  from its MAC and a unique mDNS name; the app persists a host id and advertises
+  it in the `_agentring._tcp` TXT record. Unpaired rings knock, the app's
+  **General → Ring** pairing window lists candidates, and the chosen Mac hands
+  out a secret the ring stores in NVS; afterwards the ring only connects to that
+  Mac, so several Macs and rings on one LAN no longer cross-talk. The app lists
+  rings with identify/rename/geometry/OTA/forget, reports per-ring health and
+  streams frames per client geometry. Firmware 0.10.0 adds the pairing state
+  machine, `GET /pair`, `POST /identify` and `POST /unpair`; v1 rings keep working
+  unpaired. Protocol: `docs/pairing.md` (ADR-011).
+- `scripts/pairing_e2e.py` exercises the whole pairing handshake against a fake
+  ring (CI-friendly, no hardware needed).
+
+### Fixed
+
+- The frame stream now uses TCP keepalive, drops a client when a send fails and
+  only counts a client after its geometry hello. A ring that loses Wi-Fi can no
+  longer leave a half-open socket that makes the app report “connected” while
+  the ring shows its amber link-loss animation.
+
+### Removed
+
+- The in-app USB serial flasher, its `ESPSerialFlasher`/`ESPFlashProtocol` code and
+  the `DIRECT_BUILD` split. The local build and the App Store build now share one
+  code path; blank-board and recovery flashing live in the website's web flasher
+  (ESP Web Tools, merged image), and the app only updates over Wi-Fi OTA.
+
+## [0.9.2] - 2026-11-28
+
+### Added
+
+- Change the LED geometry from the app: **General → LEDs → Edit**
+  opens a small editor for the ring/strip shape and the pixel count (1–300),
+  writes it to the controller over Wi-Fi and reads the result back. The
+  controller exposes `GET /geometry` and a token-protected
+  `POST /geometry?pixels=N&shape=ring|strip` for scripts, persists the change in
+  NVS and reconnects its frame stream so the app picks up the new hello.
+
+## [0.9.1] - 2026-11-28
+
+### Added
+
+- LED geometry end to end. The firmware keeps the pixel count (1–300) and the
+  ring/strip shape in NVS, asks for both in the provisioning portal, exposes a
+  serial `geometry` command, and announces the result on connect
+  (`AGENTRING hello 1 pixels=N shape=ring|strip`). The app renders and previews
+  the same count and topology: strip comets bounce instead of wrapping, the
+  layout schematic and power estimate follow the count, and **General →
+  Hardware** shows what the ring reported.
+- The website's web flasher publishes the firmware through ESP Web Tools from
+  the same manifest the app's OTA uses.
+
+### Fixed
+
+- Ring OTA uploads no longer fail with `UPDATE_ERROR_DECRYPT` when the HTTP
+  headers and the first image bytes arrive in one TCP segment. The OTA server
+  reads exactly through the header terminator before consuming the image body,
+  so `Update.write` always receives the image from its first byte.
+- The app reads the ring's `/version` before offering an OTA, shows the ring's
+  version and blocks downgrades when the site manifest is older. `waitForOTA`
+  now uses an 8 s timeout; the ring's HTTP server is serviced between frame
+  writes and can take a few seconds to answer.
+- `scripts/build-firmware.mjs` refuses to publish when
+  `AGENTRING_FW_VERSION` in `config.h` differs from the root `VERSION`, so the
+  manifest and the ring's `/version` cannot drift apart again.
 
 ## [0.9.0] - 2026-11-25
 

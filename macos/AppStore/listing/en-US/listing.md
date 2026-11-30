@@ -55,9 +55,9 @@ Requires macOS 14 or later. AgentRing is a menu-bar utility with no Dock icon.
 
 AI agent,status light,menu bar,LED ring,ESP32,developer tools,Codex,Claude,DeepSeek,firmware
 
-## What’s New in 0.9.0
+## What’s New in 0.10.0
 
-AgentRing 0.9.0 introduces the self-contained local service, Demo mode and verified Wi-Fi firmware updates for the ESP32-C3 ring, with a refreshed bilingual interface.
+AgentRing 0.10.0 adds ring pairing and multiple rings. Pair each ring once from General → Ring → Pair a ring…; after that the ring only connects to that Mac, so several Macs and rings on one Wi-Fi no longer cross-talk. The General page lists paired rings and offers identify, rename, geometry, firmware update and forget. Rings on firmware 0.10.0 or later pair; older firmware still streams without pairing. This release also fixes half-open frame sockets and reconnection after the ring loses Wi-Fi.
 
 ## Review Notes
 
@@ -65,12 +65,25 @@ AgentRing is a menu-bar companion for an optional open-source ESP32-C3 LED ring.
 
 To review the complete interface without hardware:
 1. Open AgentRing from the menu bar, then Settings (⌘,).
-2. Go to General → Maintenance.
+2. Go to General → Preferences.
 3. Enable Demo mode. Preview shows three synthetic sessions; Lighting shows the live ring preview and the menu bar updates.
 
-The app starts a local-only service on 127.0.0.1:7801/7802 and advertises _agentring._tcp for the ring. All HTTP routes are loopback-only; the read-only TCP frame stream is local-network only.
+App Sandbox entitlements: com.apple.security.network.server is required and actively used.
+• Inbound TCP 7802 from the ring. The ESP32-C3 ring is the hardware this app drives. After pairing on the same Wi-Fi it finds the Mac through Bonjour (_agentring._tcp) and opens a TCP connection to the app, then keeps reading the RGB frame the app renders — 72 bytes on the default 24-LED ring, 3 bytes per LED up to 300 (≈30 fps). The frame path is inbound only — the app does not dial the ring for frames — so only the server entitlement makes it possible; without it the ring receives no frames. (The app→ring connections are the optional firmware upload and the geometry edit on the ring's HTTP port 8080; both are outbound and use network.client.)
+• Inbound HTTP on 127.0.0.1:7801. The embedded service is queried by the app's own UI (GET /state, /health and /frame drive the preview, menu bar and diagnostics), and by user-installed CLI hooks and local adapters that POST /ingest to report agent activity. The listener binds to 127.0.0.1 explicitly and rejects any non-loopback request.
+The submitted Info.plist declares NSLocalNetworkUsageDescription and NSBonjourServices (_agentring._tcp) for exactly this connection.
 
-The App Store build updates compatible ring firmware over Wi-Fi (OTA) only. It does not access USB. The direct-download/recovery build also supports USB flashing, but that build is not submitted.
+No content is served to the internet. The only LAN-facing listener is the read-only frame stream: it writes frames, accepts no commands and serves no files. Outbound traffic (firmware manifest and image from https://ainx.ink) uses com.apple.security.network.client, which is also present.
+
+Verify in the submitted build:
+1. Open AgentRing, press ⌘, → General. The header shows “Service running” for the built-in service on 127.0.0.1:7801.
+2. In Terminal: curl http://127.0.0.1:7801/health
+3. lsof -nP -iTCP:7801 -sTCP:LISTEN (binds 127.0.0.1 only) and lsof -nP -iTCP:7802 -sTCP:LISTEN (the ring stream)
+4. dns-sd -B _agentring._tcp shows the Bonjour service the ring uses to find the app.
+
+If the entitlement is removed, both listeners fail to bind, General shows “Service not running”, and neither the physical ring nor the hook integrations work. There is no separate server feature that could be dropped.
+
+The app contains no serial-port or USB flashing code and declares no USB entitlement. Firmware updates are Wi-Fi OTA only; a blank board or recovery is handled by the web flasher on https://ainx.ink/agentring/flash/.
 
 Agent integrations (Codex, DeepSeek Harness, Claude Code) are installed by the user outside the App Store sandbox. The Sources page links to the setup guide and never writes those tools’ configuration files. No user data is collected.
 

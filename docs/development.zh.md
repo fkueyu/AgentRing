@@ -104,6 +104,25 @@ arduino-cli compile --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=mi
 不要提交 `.bin`。串口命令或 NVS key 变了要同步 `docs/hardware.zh.md` 和
 `CHANGELOG.md`。
 
+## 配对协议与端到端测试
+
+配对契约见[灯环配对协议](pairing.zh.md)；改协议先改文档，再改固件和 App 两端。
+
+- 纯解析/存储逻辑：`macos/AgentRingCore/Sources/AgentRingCore/` 下的
+  `StreamHello.swift`、`PairingLine.swift`、`PairingStore.swift`。
+- 单元测试：`macos/AgentRingCore/Tests/AgentRingCoreTests/PairingCoreTests.swift`。
+- 端到端（不需要硬件）：`scripts/pairing_e2e.py` 起一个假灯环，验证
+  “闭窗拒绝 → 开窗敲门 → 候选配对 → 收帧 → 重连 → revoke → legacy 收帧”。
+
+```sh
+swift test --package-path macos/AgentRingCore
+swift build --package-path macos
+python3 scripts/pairing_e2e.py          # 默认端口 1801/1802
+AGENTRING_E2E_HTTP_PORT=1811 AGENTRING_E2E_STREAM_PORT=1812 python3 scripts/pairing_e2e.py
+```
+
+`--keep-data` 保留临时数据目录，`--verbose` 打印详细日志。
+
 ## 风格与提交
 
 - JavaScript 两空格、Swift 四空格、C++ 两空格。
@@ -115,7 +134,8 @@ arduino-cli compile --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=mi
 
 ## 文档
 
-- `README.md`（中文）和 `README.en.md`（英文）是入口和快速开始；两边与 UI 同步。
+- `README.md`（中文）和 `README.en.md`（英文）是对外入口：官网、App 下载、支持的硬件和
+  使用方法；两边保持同步。构建和贡献细节放在本目录，不要堆回 README。
 - `docs/installation.md` / `.zh.md` 负责部署、升级、卸载和安装排障；
   `docs/usage.md` / `.zh.md` 负责界面和日常行为。
 - 每篇说明文档都有中英两版；同一次改动里一起更新。`CHANGELOG.md` 保持英文。
@@ -133,4 +153,6 @@ arduino-cli compile --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=mi
    确认侧边栏/关于页显示新 App 与 service 版本（`/health.version`）。
 4. 编译固件，烧录后确认 `/health` 的 `streamFrames ≈ 30/s`。
 5. 更新截图和所有提到版本/UI 的文档。
-6. 打 tag；发布时附 zipped `AgentRing.app`。
+6. 只打 tag 记录源码；固件通过官网刷写器的 manifest 发布（见
+   `scripts/build-firmware.mjs`）。不要在 GitHub Release 里附加 App 构建产物：App 走
+   Mac App Store，仓库只放源代码和文档。

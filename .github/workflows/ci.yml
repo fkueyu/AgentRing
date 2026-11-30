@@ -25,6 +25,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift build -c release --package-path macos
+      # The app has no USB flasher; the web flasher is the only USB path.
+      - name: Assert the app build has no serial code
+        run: |
+          binary=macos/.build/release/AgentRing
+          if strings "$binary" | grep -qE 'usbmodem|USB 刷写'; then
+            echo "serial flashing strings leaked into the app build" >&2
+            exit 1
+          fi
+          if nm "$binary" | grep -q 'ESP32Flasher'; then
+            echo "ESP32Flasher leaked into the app build" >&2
+            exit 1
+          fi
       - run: swift test --package-path macos/AgentRingCore
       - name: Build the Xcode App Store target
         run: xcodebuild -project macos/AgentRing.xcodeproj -scheme AgentRing -configuration Release CODE_SIGNING_ALLOWED=NO build

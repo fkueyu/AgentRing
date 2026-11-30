@@ -10,6 +10,8 @@
 		06E00ED1F21BA0497F73D1FA /* AgentRingModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2354D713D0A8E0E735FB71E1 /* AgentRingModel.swift */; };
 		0FC3E5D58EF556D26FF0EC0D /* GeneralTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43389152C589B637DE2EFDD8 /* GeneralTab.swift */; };
 		24079E9C5E119A95478E29D3 /* MenuBarIcon@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 927C7E179192F0EC6A8CF34B /* MenuBarIcon@2x.png */; };
+		25DE5FEB1626C1EDE49851A2 /* RingManagementSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26DDD8A6FCFFA53A43A5DED1 /* RingManagementSheets.swift */; };
+		36D57FD36B3D3AD5BEBAADE1 /* GeometryEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15A8FC6ADAAE84553973CE1B /* GeometryEditor.swift */; };
 		3AED50F5DCB2F9C6124B0F53 /* AgentRingSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC1A834C4B2FB84066667F10 /* AgentRingSession.swift */; };
 		444BE47B695262DC9B30C575 /* RingLayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 118D17AE78C6242257BE0619 /* RingLayerView.swift */; };
 		4C1DBD1402E706B04790EF59 /* EmbeddedService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5565C793B76F3C47253E5FB6 /* EmbeddedService.swift */; };
@@ -20,6 +22,7 @@
 		66C4C9127177615737607CE7 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = D69A6E2F97E4C7E2C702393C /* Localization.swift */; };
 		71CC60F3E536A16BF61DDC2A /* AgentRingApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A790967D484A05920A9E5E9 /* AgentRingApp.swift */; };
 		8D67029485CCC3B3942E6A5B /* LightingPanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8E0C68845BED0CBA90AF22A /* LightingPanels.swift */; };
+		91C2695F12C12CEA7459021F /* ControllerSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F37A0A256FE0AEB84AEBF79 /* ControllerSetupView.swift */; };
 		93BD76617D30297E94763DB6 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AE0D2A32D88F6BA05612EFA /* Theme.swift */; };
 		9A4FF73D031B4931048D9561 /* Logo.png in Resources */ = {isa = PBXBuildFile; fileRef = DE68DF0A899F813569BD63CD /* Logo.png */; };
 		A5C8C0921B143958478177E0 /* FrameStreamServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DE3B93F6A92FD6C4BDE208B /* FrameStreamServer.swift */; };
@@ -39,10 +42,12 @@
 		0806738BE72891D13798AE6F /* MenuBarIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = MenuBarIcon.png; sourceTree = "<group>"; };
 		112A55F0A027EED177FF3D79 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		118D17AE78C6242257BE0619 /* RingLayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RingLayerView.swift; sourceTree = "<group>"; };
+		15A8FC6ADAAE84553973CE1B /* GeometryEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeometryEditor.swift; sourceTree = "<group>"; };
 		1BB8848C557B997E3FB39C57 /* LightingTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightingTab.swift; sourceTree = "<group>"; };
 		1EE5C968FD669D2A165B53AA /* PreviewTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewTab.swift; sourceTree = "<group>"; };
 		22191282587D0D47D78E950F /* AgentRing.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AgentRing.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2354D713D0A8E0E735FB71E1 /* AgentRingModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentRingModel.swift; sourceTree = "<group>"; };
+		26DDD8A6FCFFA53A43A5DED1 /* RingManagementSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RingManagementSheets.swift; sourceTree = "<group>"; };
 		2A790967D484A05920A9E5E9 /* AgentRingApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentRingApp.swift; sourceTree = "<group>"; };
 		2DE3B93F6A92FD6C4BDE208B /* FrameStreamServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameStreamServer.swift; sourceTree = "<group>"; };
 		4029129CBE81DEBB5351442A /* MenuBarIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarIcon.swift; sourceTree = "<group>"; };
@@ -51,6 +56,7 @@
 		5565C793B76F3C47253E5FB6 /* EmbeddedService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedService.swift; sourceTree = "<group>"; };
 		56E2B389BC3103B25B400781 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
 		5AE0D2A32D88F6BA05612EFA /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		6F37A0A256FE0AEB84AEBF79 /* ControllerSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerSetupView.swift; sourceTree = "<group>"; };
 		727CB03D2630B5DF5A6DDB9F /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		73DEF4AACFCECDE7A6E9DB70 /* AgentRingCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = AgentRingCore; path = AgentRingCore; sourceTree = SOURCE_ROOT; };
 		78D92355AFCC669B9E3DE4BC /* SettingsControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsControls.swift; sourceTree = "<group>"; };
@@ -131,11 +137,13 @@
 				2A790967D484A05920A9E5E9 /* AgentRingApp.swift */,
 				2354D713D0A8E0E735FB71E1 /* AgentRingModel.swift */,
 				EC1A834C4B2FB84066667F10 /* AgentRingSession.swift */,
+				6F37A0A256FE0AEB84AEBF79 /* ControllerSetupView.swift */,
 				56E2B389BC3103B25B400781 /* DesignSystem.swift */,
 				5565C793B76F3C47253E5FB6 /* EmbeddedService.swift */,
 				44E6DBF86BB64C391590487C /* FirmwareUpdater.swift */,
 				2DE3B93F6A92FD6C4BDE208B /* FrameStreamServer.swift */,
 				43389152C589B637DE2EFDD8 /* GeneralTab.swift */,
+				15A8FC6ADAAE84553973CE1B /* GeometryEditor.swift */,
 				E841321C7268A776D04365EE /* HTTPServer.swift */,
 				B8E0C68845BED0CBA90AF22A /* LightingPanels.swift */,
 				1BB8848C557B997E3FB39C57 /* LightingTab.swift */,
@@ -143,6 +151,7 @@
 				4029129CBE81DEBB5351442A /* MenuBarIcon.swift */,
 				1EE5C968FD669D2A165B53AA /* PreviewTab.swift */,
 				118D17AE78C6242257BE0619 /* RingLayerView.swift */,
+				26DDD8A6FCFFA53A43A5DED1 /* RingManagementSheets.swift */,
 				78D92355AFCC669B9E3DE4BC /* SettingsControls.swift */,
 				112A55F0A027EED177FF3D79 /* SettingsView.swift */,
 				EEF76E35C92BC3B61A5A0B54 /* SourcesTab.swift */,
@@ -244,11 +253,13 @@
 				71CC60F3E536A16BF61DDC2A /* AgentRingApp.swift in Sources */,
 				06E00ED1F21BA0497F73D1FA /* AgentRingModel.swift in Sources */,
 				3AED50F5DCB2F9C6124B0F53 /* AgentRingSession.swift in Sources */,
+				91C2695F12C12CEA7459021F /* ControllerSetupView.swift in Sources */,
 				A98DB49CC9E5DD8F251761C6 /* DesignSystem.swift in Sources */,
 				4C1DBD1402E706B04790EF59 /* EmbeddedService.swift in Sources */,
 				CFD5CA4BEE35AC111B122EB8 /* FirmwareUpdater.swift in Sources */,
 				A5C8C0921B143958478177E0 /* FrameStreamServer.swift in Sources */,
 				0FC3E5D58EF556D26FF0EC0D /* GeneralTab.swift in Sources */,
+				36D57FD36B3D3AD5BEBAADE1 /* GeometryEditor.swift in Sources */,
 				5FED385B6FAB44698DE9B43F /* HTTPServer.swift in Sources */,
 				8D67029485CCC3B3942E6A5B /* LightingPanels.swift in Sources */,
 				5DC8D5636E1A50D44251F136 /* LightingTab.swift in Sources */,
@@ -256,6 +267,7 @@
 				CAB960A3C4F6B4F60880756A /* MenuBarIcon.swift in Sources */,
 				ABCADB3C6D03FE70E297842E /* PreviewTab.swift in Sources */,
 				444BE47B695262DC9B30C575 /* RingLayerView.swift in Sources */,
+				25DE5FEB1626C1EDE49851A2 /* RingManagementSheets.swift in Sources */,
 				E433AFA9AC7DAA4F846B4117 /* SettingsControls.swift in Sources */,
 				D14CF85B804466283412EA5F /* SettingsView.swift in Sources */,
 				D59D53CB72F0CAB4798887FA /* SourcesTab.swift in Sources */,
@@ -331,7 +343,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = UKK3BUGG85;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -346,7 +358,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.9.0;
+				MARKETING_VERSION = 0.10.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -410,7 +422,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = UKK3BUGG85;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -431,7 +443,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.9.0;
+				MARKETING_VERSION = 0.10.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

@@ -1,17 +1,19 @@
-// RingLayerView.swift — 24 CALayers fed by the service /frame or /preview endpoint.
+// RingLayerView.swift — one CALayer per LED, fed by the service /frame endpoint.
 
 import AppKit
 import QuartzCore
 import SwiftUI
+import AgentRingCore
 
-/// Renders the service's `/frame` bytes with 24 CALayers.
+/// Renders the service's `/frame` bytes with one CALayer per reported pixel.
 ///
 /// The preview is deliberately not a second implementation of the ring: layout,
 /// effects, gamma and the power budget all live in the service, so what you see
-/// here is exactly what the ESP32 will push to the strip.
+/// here is exactly what the ESP32 will push to the strip. The pixel count and the
+/// ring/strip shape come from the device geometry.
 @MainActor
 final class RingFrameView: NSView {
-    private let ledCount = 24
+    private var geometry = DeviceGeometry.fallback
     private var dots: [CALayer] = []
     private var loop: Task<Void, Never>?
     /// Bumped when the URL changes so a frame from the previous endpoint is
@@ -26,15 +28,19 @@ final class RingFrameView: NSView {
         generation &+= 1
     }
 
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        wantsLayer = true
-        // The SwiftUI preview draws a narrow ring track behind this view.
-        // Keep the dot shadows unclipped so their glow can spill over both
-        // the inner and outer edges of that track.
-        layer?.masksToBounds = false
+    func setGeometry(_ next: DeviceGeometry) {
+        guard geometry != next else { return }
+        geometry = next
+        generation &+= 1
+        rebuildDots()
+        needsLayout = true
+        Task { await tick() }
+    }
 
-        for _ in 0..<ledCount {
+    private func rebuildDots() {
+        for dot in dots { dot.removeFromSuperlayer() }
+        dots.removeAll(keepingCapacity: true)
+        for _ in 0..<geometry.pixels {
             let dot = CALayer()
             dot.shadowOffset = .zero
             dot.shadowOpacity = 0
@@ -45,7 +51,17 @@ final class RingFrameView: NSView {
             layer?.addSublayer(dot)
             dots.append(dot)
         }
+    }
 
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        // The SwiftUI preview draws a narrow ring track behind this view.
+        // Keep the dot shadows unclipped so their glow can spill over both
+        // the inner and outer edges of that track.
+        layer?.masksToBounds = false
+
+        rebuildDots()
     }
 
     required init?(coder: NSCoder) {
@@ -69,22 +85,42 @@ final class RingFrameView: NSView {
     override func layout() {
         super.layout()
         let side = min(bounds.width, bounds.height)
-        // Proportional to the RingStage track so the same renderer works at the
-        // 184 pt lighting rail, the preview page and any future size.
-        let radius = max(30, side * 0.403)
-        let dotSize = max(8, radius * 0.093 * 2)
         let center = CGPoint(x: bounds.midX, y: bounds.midY)
         let track = trackColor.cgColor
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for (index, dot) in dots.enumerated() {
-            let angle = Double(index) / Double(ledCount) * 2 * .pi - .pi / 2
-            dot.bounds = CGRect(x: 0, y: 0, width: dotSize, height: dotSize)
-            dot.cornerRadius = dotSize / 2
-            dot.position = CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius)
-            dot.backgroundColor = track
-            dot.shadowRadius = dotSize * 0.75
+        if geometry.topology.isStrip {
+            let count = max(1, dots.count)
+            let inset = bounds.width * 0.055
+            let usable = max(1, bounds.width - inset * 2)
+            let step = count > 1 ? usable / CGFloat(count - 1) : 0
+            let dotSize = max(3, min(16, (count > 1 ? step * 0.62 : 10)))
+            for (index, dot) in dots.enumerated() {
+                let x = count > 1 ? inset + step * CGFloat(index) : bounds.midX
+                dot.bounds = CGRect(x: 0, y: 0, width: dotSize, height: dotSize)
+                dot.cornerRadius = dotSize / 2
+                dot.position = CGPoint(x: x, y: center.y)
+                dot.backgroundColor = track
+                dot.shadowRadius = dotSize * 0.75
+            }
+        } else {
+            // Proportional to the RingStage track so the same renderer works at
+            // the 184 pt lighting rail, the preview page and any future size.
+            let radius = max(30, side * 0.403)
+            let dotSize = max(8, radius * 0.093 * 2)
+            let count = max(1, dots.count)
+            for (index, dot) in dots.enumerated() {
+                let angle = Double(index) / Double(count) * 2 * .pi - .pi / 2
+                dot.bounds = CGRect(x: 0, y: 0, width: dotSize, height: dotSize)
+                dot.cornerRadius = dotSize / 2
+                dot.position = CGPoint(
+                    x: center.x + cos(angle) * radius,
+                    y: center.y + sin(angle) * radius
+                )
+                dot.backgroundColor = track
+                dot.shadowRadius = dotSize * 0.75
+            }
         }
         CATransaction.commit()
         Task { await tick() }
@@ -136,7 +172,7 @@ final class RingFrameView: NSView {
             return
         }
         guard requestedGeneration == generation, !Task.isCancelled else { return }
-        if data.count >= ledCount * 3 {
+        if data.count >= geometry.pixels * 3 {
             apply(data)
         }
     }
@@ -150,7 +186,7 @@ final class RingFrameView: NSView {
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for index in 0..<ledCount {
+        for index in 0..<min(geometry.pixels, dots.count) {
             let dot = dots[index]
             let r = CGFloat(data[index * 3]) / 255
             let g = CGFloat(data[index * 3 + 1]) / 255
@@ -205,25 +241,29 @@ struct RingPreview: Equatable {
 
 struct RingCanvas: NSViewRepresentable {
     let url: URL
+    let geometry: DeviceGeometry
 
     func makeNSView(context: Context) -> RingFrameView {
         let view = RingFrameView()
+        view.setGeometry(geometry)
         view.setFrameURL(url)
         return view
     }
 
     func updateNSView(_ nsView: RingFrameView, context: Context) {
+        nsView.setGeometry(geometry)
         nsView.setFrameURL(url)
     }
 }
 
 struct RingView: View {
     var base = URL(string: "http://127.0.0.1:7801")!
+    var geometry = DeviceGeometry.fallback
 
     var body: some View {
         // Always the live frame: effect previews are service state now, so the
         // rail shows exactly what the physical ring receives.
-        RingCanvas(url: base.appendingPathComponent("frame"))
-            .accessibilityLabel("Agent status ring")
+        RingCanvas(url: base.appendingPathComponent("frame"), geometry: geometry)
+            .accessibilityLabel("Agent status light")
     }
 }

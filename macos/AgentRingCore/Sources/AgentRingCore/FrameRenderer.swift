@@ -13,6 +13,7 @@ public enum FrameRenderer {
         _ snapshot: RingSnapshot,
         config: RingConfig,
         leds: Int = ledCount,
+        topology: LedTopology = .ring,
         now: Double? = nil
     ) -> [UInt8] {
         guard leds > 0 else { return [] }
@@ -21,7 +22,7 @@ public enum FrameRenderer {
         let agents = selectAgents(snapshot.agents, config: config, now: clock)
 
         guard !agents.isEmpty else {
-            return renderStandby(config: config, leds: leds, now: clock)
+            return renderStandby(config: config, leds: leds, topology: topology, now: clock)
         }
 
         var lit: [Int: Light] = [:]
@@ -34,14 +35,16 @@ public enum FrameRenderer {
                 let span = Swift.max(1, baseSpan + (segment < extra ? 1 : 0))
                 let usable = Swift.max(1, span - Int(config.layout.gapLeds.rounded()))
                 for j in 0..<usable {
-                    lit[(start + j) % leds] = lightFor(
+                    let index = topology.isRing ? (start + j) % leds : start + j
+                    lit[index] = lightFor(
                         agent,
                         j: j,
                         size: usable,
                         t: t,
                         config: config,
                         segment: segment,
-                        segments: segments
+                        segments: segments,
+                        topology: topology
                     )
                 }
                 start += span
@@ -55,7 +58,8 @@ public enum FrameRenderer {
                     t: t,
                     config: config,
                     segment: 0,
-                    segments: 1
+                    segments: 1,
+                    topology: topology
                 )
             }
         }
@@ -87,7 +91,12 @@ public enum FrameRenderer {
 
     // MARK: - Standby
 
-    private static func renderStandby(config: RingConfig, leds: Int, now: Double) -> [UInt8] {
+    private static func renderStandby(
+        config: RingConfig,
+        leds: Int,
+        topology: LedTopology = .ring,
+        now: Double
+    ) -> [UInt8] {
         var out = [UInt8](repeating: 0, count: leds * 3)
         guard leds > 0 else { return out }
         let brightness = effectiveBrightness(config, now: now)
@@ -98,7 +107,27 @@ public enum FrameRenderer {
         let baseColor = parseHex(config.display.standbyColor) ?? RGB(180, 190, 255)
 
         if mode == "orbit" {
-            let position = (t * speed * 4).truncatingRemainder(dividingBy: Double(leds))
+            let cycle = t * speed * 4
+            if topology.isStrip {
+                let span = Double(leds)
+                let phase = positiveRemainder(cycle, 2 * span)
+                let position = phase <= span ? phase : 2 * span - phase
+                for index in 0..<leds {
+                    let delta = Double(index) - position
+                    let level = 0.08 + 0.92 * exp(-(delta * delta) / (2 * 0.9 * 0.9))
+                    if level <= 0.01 { continue }
+                    let color = orbitColor(
+                        spec: spec,
+                        base: baseColor,
+                        tail: Swift.min(1, abs(delta) / 3),
+                        t: t,
+                        speed: speed
+                    )
+                    paint(&out, index: index, color: color, level: level * brightness)
+                }
+                return out
+            }
+            let position = cycle.truncatingRemainder(dividingBy: Double(leds))
             let tailLength = Swift.min(2.5, Double(leds - 1))
             for index in 0..<leds {
                 let behind = positiveRemainder(position - Double(index), Double(leds))
@@ -156,10 +185,18 @@ public enum FrameRenderer {
             return out
         }
 
+        let restIndex = topology.isStrip ? leds / 2 : 0
         paint(
             &out,
-            index: 0,
-            color: ambientColor(spec: spec, base: baseColor, index: 0, leds: leds, t: t, speed: speed),
+            index: restIndex,
+            color: ambientColor(
+                spec: spec,
+                base: baseColor,
+                index: restIndex,
+                leds: leds,
+                t: t,
+                speed: speed
+            ),
             level: 0.12 * brightness
         )
         return out
@@ -253,7 +290,8 @@ public enum FrameRenderer {
         t: Double,
         config: RingConfig,
         segment: Int,
-        segments: Int
+        segments: Int,
+        topology: LedTopology = .ring
     ) -> Light {
         let sourceColor = sourceColor(agent.source, config: config)
         let speed = speedFor(agent.state, config: config)
@@ -279,7 +317,8 @@ public enum FrameRenderer {
                 j: j,
                 size: span,
                 t: localT,
-                speed: speed
+                speed: speed,
+                topology: topology
             )
         case .tool:
             return effect(
@@ -288,7 +327,8 @@ public enum FrameRenderer {
                 j: j,
                 size: span,
                 t: localT,
-                speed: speed
+                speed: speed,
+                topology: topology
             )
         case .editing:
             return effect(
@@ -298,6 +338,7 @@ public enum FrameRenderer {
                 size: span,
                 t: localT,
                 speed: speed,
+                topology: topology,
                 seed: UInt32(truncatingIfNeeded: hashString(agent.key))
             )
         case .waiting:
@@ -308,6 +349,7 @@ public enum FrameRenderer {
                 size: span,
                 t: localT,
                 speed: speed,
+                topology: topology,
                 accent: stateColor("waiting", config: config) ?? RGB(255, 170, 40)
             )
         case .error:
@@ -318,6 +360,7 @@ public enum FrameRenderer {
                 size: span,
                 t: localT,
                 speed: speed,
+                topology: topology,
                 accent: stateColor("error", config: config) ?? RGB(255, 48, 48)
             )
         case .done:
@@ -328,6 +371,7 @@ public enum FrameRenderer {
                 size: span,
                 t: localT,
                 speed: speed,
+                topology: topology,
                 accent: stateColor("done", config: config) ?? RGB(40, 220, 110),
                 since: since
             )
@@ -414,6 +458,7 @@ public enum FrameRenderer {
         size: Int,
         t: Double,
         speed: Double,
+        topology: LedTopology = .ring,
         accent: RGB? = nil,
         since: Double = 0,
         seed: UInt32 = 0
@@ -448,6 +493,21 @@ public enum FrameRenderer {
         case "comet":
             fallthrough
         default:
+            if topology.isStrip {
+                // A strip has no wrap-around: bounce the head instead of
+                // teleporting the tail from the end back to the start.
+                let spanD = Double(span)
+                let phase = positiveRemainder(t * 5, 2 * spanD)
+                let head = phase <= spanD ? phase : 2 * spanD - phase
+                let tail = Double(Swift.max(2, Int((spanD / 4).rounded())))
+                let delta = abs(Double(j) - head)
+                let glow = exp(-(delta * delta) / (2 * 0.7 * 0.7))
+                let trail = delta <= tail ? pow(1 - delta / tail, 2) * 0.55 : 0
+                let shape = Swift.max(glow, trail)
+                let baseLevel = span >= 8 ? 0.05 : 0.09
+                let floor = baseLevel * 0.45
+                return Light(color: color, level: floor + (1 - floor) * shape)
+            }
             let head = (t * 5).truncatingRemainder(dividingBy: Double(span))
             let tail = Swift.max(2, Int((Double(span) / 4).rounded()))
             var delta = Double(j) - head

@@ -180,7 +180,7 @@ struct LightingTab: View {
                 : (model.ringConnected ? "已同步灯环" : "灯环未连接")
         ) {
             VStack(spacing: 11) {
-                RingStage(size: 184, base: model.base)
+                RingStage(size: 184, base: model.base, geometry: model.geometry)
 
                 VStack(spacing: 4) {
                     Text(previewSummary ?? (model.agents.isEmpty
@@ -322,7 +322,8 @@ struct LightingTab: View {
                 segments: Int(model.config.layout.maxAgents.rounded()),
                 gapLeds: Int(model.config.layout.gapLeds.rounded()),
                 mode: model.config.layout.mode,
-                colors: layoutSwatches
+                colors: layoutSwatches,
+                pixelCount: model.geometry.pixels
             )
 
             Text(L10n.segmentSummary(
@@ -580,10 +581,13 @@ struct LightingTab: View {
     }
 
     var powerCaption: String {
-        if model.config.display.currentLimitMa < 500 {
-            return L10n.text("上限偏低，亮画面会被明显压暗；24 颗全白约 1.44 A。")
-        }
-        return L10n.text("估算电流超过上限时整帧等比压暗；24 颗全白约 1.44 A。")
+        let pixels = model.geometry.pixels
+        let amps = String(format: "%.2f", Double(pixels) * 0.06)
+        return L10n.powerCaption(
+            lowLimit: model.config.display.currentLimitMa < 500,
+            pixels: pixels,
+            amps: amps
+        )
     }
 
     func clock(_ minutes: Int) -> String {

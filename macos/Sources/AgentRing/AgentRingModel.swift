@@ -3,6 +3,7 @@
 import AppKit
 import Foundation
 import SwiftUI
+import AgentRingCore
 
 // MARK: - Wire types
 
@@ -124,6 +125,8 @@ struct Snapshot: Decodable, Sendable {
 struct ServiceHealth: Decodable, Sendable {
     let version: String?
     let demo: Bool?
+    let pixels: Int?
+    let shape: String?
     let lanFrames: Int?
     let lanLastFrameAt: Double?
     let lanLastFrameFrom: String?
@@ -131,6 +134,16 @@ struct ServiceHealth: Decodable, Sendable {
     let streamFrames: Int?
     let streamLastFrameAt: Double?
     let streamLastFrameFrom: String?
+    let hostId: String?
+    let hostName: String?
+    let rings: [RingStatus]?
+    let pairing: PairingInfo?
+}
+
+/// The service's pairing window, from `/health` and `/pairing`.
+struct PairingInfo: Decodable, Equatable, Sendable {
+    var open = false
+    var until: String?
 }
 
 struct EffectOption: Codable, Identifiable, Sendable, Equatable {
@@ -274,6 +287,8 @@ struct SourceReport: Decodable, Equatable, Sendable {
 final class AgentRingModel: ObservableObject {
     @Published private(set) var agents: [Agent] = []
     @Published private(set) var connected = false
+    /// Pixel count and ring/strip shape reported by the ring.
+    @Published private(set) var geometry = DeviceGeometry.fallback
     @Published private(set) var config = RingConfig.fallback
     @Published private(set) var capabilities = Capabilities.fallback
     /// Whether the physical ring is actually receiving frames (stream preferred,
@@ -284,6 +299,18 @@ final class AgentRingModel: ObservableObject {
     @Published private(set) var sourceReport: SourceReport?
     @Published private(set) var serviceVersion = ""
     @Published private(set) var demoMode = false
+    /// Rings bound to this Mac. Empty while the firmware predates pairing.
+    @Published private(set) var rings: [RingStatus] = []
+    @Published private(set) var hostName = ""
+    @Published private(set) var pairing = PairingInfo()
+    @Published private(set) var pairingCandidates: [PairingCandidate] = []
+    @Published private(set) var pairingBusy = false
+
+    /// Dev-only override used for screenshots: AGENTRING_GEOMETRY=60strip.
+    private let geometryOverride: DeviceGeometry? = {
+        guard let raw = ProcessInfo.processInfo.environment["AGENTRING_GEOMETRY"] else { return nil }
+        return DeviceGeometry(compact: raw)
+    }()
 
     /// Dev-only: point the app at another service (e.g. a lab instance on
     /// 7803) so screenshots do not disturb the live ring.
@@ -317,7 +344,12 @@ final class AgentRingModel: ObservableObject {
         healthTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refreshHealth()
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                if self?.pairing.open == true {
+                    await self?.refreshPairing()
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                } else {
+                    try? await Task.sleep(nanoseconds: 3_000_000_000)
+                }
             }
         }
         // Install state changes outside the app (a plugin install, a hooks
@@ -328,6 +360,12 @@ final class AgentRingModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 10_000_000_000)
             }
         }
+    }
+
+    /// Optimistic update after a successful geometry write; the next health
+    /// poll/hello confirms it from the ring.
+    func noteGeometrySaved(_ geometry: DeviceGeometry) {
+        self.geometry = geometry
     }
 
     var activeCount: Int { agents.filter { $0.state != "idle" }.count }
@@ -379,6 +417,17 @@ final class AgentRingModel: ObservableObject {
         if demoMode != (health.demo ?? false) {
             demoMode = health.demo ?? false
         }
+        let nextHostName = health.hostName ?? ""
+        if hostName != nextHostName { hostName = nextHostName }
+        if let nextRings = health.rings, rings != nextRings { rings = nextRings }
+        if let nextPairing = health.pairing, pairing != nextPairing { pairing = nextPairing }
+        if geometryOverride == nil,
+           let pixels = health.pixels,
+           let shape = health.shape,
+           let topology = LedTopology(rawValue: shape) {
+            let next = DeviceGeometry(pixels: pixels, topology: topology)
+            if geometry != next { geometry = next }
+        }
 
         let now = Date().timeIntervalSince1970 * 1000
         let streamFrames = health.streamFrames ?? 0
@@ -408,6 +457,114 @@ final class AgentRingModel: ObservableObject {
         lastLanFrames = health.lanFrames
         lastHealthSource = useStream
         lastHealthAt = now
+    }
+
+    // MARK: - Rings and pairing
+
+    var connectedRingCount: Int { rings.filter(\.connected).count }
+
+    /// The ring the page talks to first: the connected one, else the first bound.
+    var activeRing: RingStatus? { rings.first(where: \.connected) ?? rings.first }
+
+    private struct PairingEnvelope: Decodable {
+        let open: Bool
+        let until: String?
+        let candidates: [PairingCandidate]?
+    }
+
+    private struct OKReply: Decodable {
+        let ok: Bool
+        let error: String?
+    }
+
+    /// Refresh the pairing window and its candidate list.
+    func refreshPairing() async {
+        guard
+            let (data, _) = await serviceJSON("pairing", timeout: 1.5),
+            let envelope = try? JSONDecoder().decode(PairingEnvelope.self, from: data)
+        else { return }
+        let next = PairingInfo(open: envelope.open, until: envelope.until)
+        if pairing != next { pairing = next }
+        let candidates = envelope.candidates ?? []
+        if pairingCandidates != candidates { pairingCandidates = candidates }
+    }
+
+    @discardableResult
+    func openPairingWindow(seconds: Int = 120) async -> String? {
+        await postCommand("pairing/open", body: ["seconds": seconds], timeout: 4)
+    }
+
+    @discardableResult
+    func closePairingWindow() async -> String? {
+        await postCommand("pairing/close", body: [:], timeout: 4)
+    }
+
+    /// Bind a nearby ring. Returns nil on success, or a user-facing error.
+    @discardableResult
+    func pair(_ candidate: PairingCandidate, name: String = "") async -> String? {
+        guard !pairingBusy else { return nil }
+        pairingBusy = true
+        defer { pairingBusy = false }
+        return await postCommand("pairing/accept", body: ["id": candidate.id, "name": name], timeout: 12)
+    }
+
+    @discardableResult
+    func identify(_ ring: RingStatus) async -> String? {
+        await ringCommand("rings/identify", ringID: ring.id)
+    }
+
+    @discardableResult
+    func rename(_ ring: RingStatus, to name: String) async -> String? {
+        await ringCommand("rings/rename", ringID: ring.id, extra: ["name": name])
+    }
+
+    @discardableResult
+    func unpair(_ ring: RingStatus) async -> String? {
+        await ringCommand("rings/unpair", ringID: ring.id, timeout: 15)
+    }
+
+    private func ringCommand(
+        _ path: String,
+        ringID: String,
+        extra: [String: Any] = [:],
+        timeout: Double = 8
+    ) async -> String? {
+        var body: [String: Any] = ["id": ringID]
+        for (key, value) in extra { body[key] = value }
+        return await postCommand(path, body: body, timeout: timeout)
+    }
+
+    /// POST a service command, refresh the pairing state and turn the reply into
+    /// a message for the UI (`nil` means it worked).
+    private func postCommand(_ path: String, body: [String: Any], timeout: Double) async -> String? {
+        guard let (data, status) = await serviceJSON(path, method: "POST", body: body, timeout: timeout) else {
+            return L10n.text("服务未响应")
+        }
+        await refreshPairing()
+        if let reply = try? JSONDecoder().decode(OKReply.self, from: data) {
+            return reply.ok ? nil : (reply.error ?? L10n.text("操作失败"))
+        }
+        return status == 200 ? nil : L10n.text("操作失败")
+    }
+
+    private func serviceJSON(
+        _ path: String,
+        method: String = "GET",
+        body: [String: Any]? = nil,
+        timeout: Double = 3
+    ) async -> (Data, Int)? {
+        var request = URLRequest(url: base.appendingPathComponent(path))
+        request.httpMethod = method
+        request.timeoutInterval = timeout
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        }
+        guard let (data, response) = try? await AgentRingSession.shared.data(for: request) else {
+            return nil
+        }
+        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 
     /// Fetch the service-owned effect catalogue after connecting. A failed fetch

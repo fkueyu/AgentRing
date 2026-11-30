@@ -6,6 +6,7 @@
 
 import AppKit
 import SwiftUI
+import AgentRingCore
 
 enum Metrics {
     static let sidebarWidth: CGFloat = 196
@@ -392,20 +393,33 @@ struct ColorRow: View {
 struct RingStage: View {
     var size: CGFloat = 268
     var base = URL(string: "http://127.0.0.1:7801")!
+    var geometry = DeviceGeometry.fallback
 
     var body: some View {
+        let strip = geometry.topology.isStrip
         ZStack {
-            Circle()
-                .strokeBorder(Color.primary.opacity(0.09), lineWidth: size * 0.134)
-                .frame(width: size * 0.940, height: size * 0.940)
-                .shadow(color: .black.opacity(0.04), radius: 10, y: 4)
+            if strip {
+                Capsule()
+                    .fill(Color.primary.opacity(0.055))
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+                    )
+                    .frame(width: size * 0.94, height: max(10, size * 0.10))
+                    .shadow(color: .black.opacity(0.04), radius: 10, y: 4)
+            } else {
+                Circle()
+                    .strokeBorder(Color.primary.opacity(0.09), lineWidth: size * 0.134)
+                    .frame(width: size * 0.940, height: size * 0.940)
+                    .shadow(color: .black.opacity(0.04), radius: 10, y: 4)
+            }
 
-            RingView(base: base)
+            RingView(base: base, geometry: geometry)
                 .frame(width: size, height: size)
         }
         .frame(width: size + 4, height: size + 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Agent 状态环"))
+        .accessibilityLabel(Text("Agent 状态灯"))
     }
 }
 
@@ -419,8 +433,7 @@ struct LayoutStrip: View {
     let gapLeds: Int
     let mode: String
     let colors: [Color]
-
-    private let ledCount = 24
+    var pixelCount: Int = 24
 
     var body: some View {
         HStack(spacing: 2) {
@@ -449,7 +462,8 @@ struct LayoutStrip: View {
     private var layout: [Pixel] {
         let count = max(1, min(8, segments))
         let gap = max(0, min(3, gapLeds))
-        let usable = max(count, ledCount - gap * (count - 1))
+        let total = max(1, pixelCount)
+        let usable = max(count, total - gap * (count - 1))
         var sizes = Array(repeating: usable / count, count: count)
         for index in 0..<(usable % count) {
             sizes[index] += 1
@@ -467,10 +481,10 @@ struct LayoutStrip: View {
                 }
             }
         }
-        while pixels.count < ledCount {
+        while pixels.count < total {
             pixels.append(Pixel(color: nil))
         }
-        return Array(pixels.prefix(ledCount))
+        return Array(pixels.prefix(total))
     }
 
     private func color(for segment: Int, of count: Int) -> Color {

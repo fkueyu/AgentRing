@@ -2,11 +2,24 @@ AgentRing 是一个用于可选开源 ESP32-C3 LED 灯环的菜单栏 App。不�
 
 没有硬件时查看完整界面：
 1. 从菜单栏打开 AgentRing，按 ⌘, 打开设置。
-2. 进入 通用 → 维护。
+2. 进入 通用 → 偏好。
 3. 开启演示模式。预览页会出现 3 个合成会话，灯光页显示实时灯环预览，菜单栏同步更新。
 
-App 会在本机启动仅 loopback 的服务（127.0.0.1:7801/7802），并广播 _agentring._tcp 供灯环发现。所有 HTTP 路由只接受 loopback；只读 TCP 帧流仅在局域网开放。
+App Sandbox entitlement 说明：com.apple.security.network.server 是必需且正在使用的。
+• 接收灯环的 TCP 7802 连接。ESP32-C3 灯环是本 App 驱动的硬件，配网后通过 Bonjour（_agentring._tcp）找到这台 Mac，主动连接 App，并持续读取 App 渲染的 72 字节灯环帧（约 30 fps）。帧流是纯入站的——App 不会主动连接灯环取帧——因此必须有 server entitlement 才能建立监听；没有它灯环收不到任何帧。（App→灯环 的连接只有可选的固件上传和几何修改，都发往灯环 HTTP 8080，属于出站，使用 network.client。）
+• 接收 127.0.0.1:7801 的 HTTP 连接。内嵌服务由 App 自己的界面轮询（GET /state、/health、/frame 驱动预览、菜单栏与诊断），也由用户自行安装的 CLI hooks 与本地适配器 POST /ingest 上报 agent 状态。监听显式绑定 127.0.0.1，并拒绝任何非 loopback 请求。
+提交的 Info.plist 也已声明 NSLocalNetworkUsageDescription 与 NSBonjourServices（_agentring._tcp），正是为这条连接服务。
 
-App Store 版只通过 Wi-Fi OTA 更新兼容灯环固件，不访问 USB。直发版/恢复工具另有 USB 刷写，但不会提交到 App Store。
+App 不向互联网提供任何内容。唯一对局域网开放的监听是只读帧流：只写帧，不接受命令，不提供文件。对外请求（从 https://ainx.ink 下载固件清单与镜像）使用同样已声明的 com.apple.security.network.client。
+
+在提交的构建中验证：
+1. 打开 AgentRing，按 ⌘, 进入 通用。页头显示「服务运行中」，对应的内置服务监听 127.0.0.1:7801。
+2. 终端执行：curl http://127.0.0.1:7801/health
+3. lsof -nP -iTCP:7801 -sTCP:LISTEN（仅绑定 127.0.0.1）与 lsof -nP -iTCP:7802 -sTCP:LISTEN（灯环帧流）
+4. dns-sd -B _agentring._tcp 可看到灯环用来发现 App 的 Bonjour 服务。
+
+若移除该 entitlement，两个监听都无法建立，通用页页头会显示「服务未运行」，实体灯环与 hooks 接入均不可用。不存在可以单独删掉的“服务器功能”。
+
+App 不包含任何串口/USB 刷写代码，也没有声明 USB entitlement。固件更新只走 Wi-Fi OTA；空白板与救砖由官网网页刷写器（https://ainx.ink/agentring/flash/）处理。
 
 Codex、DeepSeek Harness、Claude Code 的接入由用户在 App Store 沙盒之外安装。来源页只提供接入指南链接，不修改这些工具的配置文件。App 不收集用户数据。

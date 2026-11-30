@@ -1,0 +1,94 @@
+AgentRing disc enclosure V5 — printing and assembly
+中文: 打印与装配.txt
+
+Assembled outer diameter 69.40 mm, total height 12.80 mm (V4 is 13.40). Fits the
+measured 64.00 mm x 1.60 mm light board; LED top to the USB-C shell's underside
+is 6.50 mm. V5 is V4 pushed 0.60 mm lower: the plate stays 1.80 mm and the top
+edge stays V2's roll (1.60 mm wide x 1.32 mm high); only the LED-to-plate gap
+shrinks, from 2.60 to 2.00 mm. Everything below the LEDs is already at its limit
+(0.50 mm connector clearance, 7.40 mm overmold mouth), so 12.80 mm is the floor
+for this architecture. The split is at the bottom: the plate snaps in, with no easy-open
+recess (flat underside).
+
+Two parts, one filament colour:
+
+  01_Body_V5        one-piece shell: 1.80 mm top plate with a R1.50 rolled edge, 2.40 mm side wall,
+                    USB-C overmold pocket. The wall runs from the desk (z = 0)
+                    to the top face, so the entire side is one piece with no
+                    joint. The bottom is recessed to Ø65.20 and keeps a 2.10 mm
+                    solid wall that covers the port pocket's lower mouth. Three
+                    1.00 mm deep detent dimples sit in the Ø64.60 bore at z = 4.60.
+  02_BottomPlate_V5 Ø65.00 x 2.00 bottom closure. It slides up into the Ø65.20
+                    recess, stops on the Ø64.60 cavity shoulder and its face ends
+                    flush with the body's bottom edge. It carries:
+                    - a Ø63.00/Ø60.00 tube, PCB seat at z = 5.70, with a 9.60 mm
+                      notch for the USB-C connector
+                    - three snap fins (0.40 thick, 4.00 wide, 3.70 tall) whose
+                      Ø1.0 tips stand 0.25 mm past the bore and click into the
+                      dimples
+                    - a bridge under the well, flush with the pocket floor
+
+
+WHY THIS SPLIT
+V3's parting line met 1.80 mm below the top face, cutting straight across the
+glowing side and reading as a lid. V4 turns it inside out: the body's outer wall
+runs unbroken from the desk (z = 0) to the top face and the bottom plate slides
+up inside it, so the side has NO joint at all — the only seam is a circle on the
+bottom face at Ø65.00, which the desk hides. At the USB-C port the plate is
+pulled in to Ø65.00 behind the body's 2.10 mm bottom wall, so the pocket's lower
+mouth is body material; only a small bridge under the well shows the plate, and
+its face is flush with the pocket floor, so the port reads as one recess.
+The top edge is one R1.50 circular roll from the wall into the flat top, so the
+flat top keeps almost its full width.  The roll ends at r 33.20, outside the Ø64.60 cavity, so
+the light plate keeps its full 1.80 mm thickness over the whole emitting area
+(measured 1.80 mm along the normal): no bright edge ring and no inner recess
+chamfer needed.
+2.00 mm from the LED tops to the 1.80 mm plate: ring peak-to-peak (r 26-31 mm,
+5 deg bins) is 27.7 %, against 23.3 % for V4 (2.60 mm gap) and 18.1 % for V3
+(3.80 mm).  The dots read one step more; that buys the last 0.60 mm of height.
+
+SNAP
+- Three snap fins at 60 / 180 / 300 degrees (clear of the USB-C port), each with
+  a Ø1.0 rounded tip standing 0.25 mm proud, and one 1.00 mm deep dimple in the
+  bore opposite each one.
+- Pushing the plate in deflects each tip by 0.25 mm (about 2 % strain in the
+  thin fin), then it clicks into its dimple: the plate is held with no glue and
+  no visible holes in the side.
+- This version has no easy-open recess: the plate's underside is a plain flat
+  face.  The case is not meant to be opened; if you must, lever a thin shim in
+  at the bottom edge and pull straight down, and the three detents release
+  together.  Push at the edge, never in the middle of the plate.
+- PETG is recommended if you plan to open it: the fins need to flex. PLA works
+  but the tips take a set after a few cycles.
+
+ASSEMBLY  (no glue needed; serviceable)
+1. Drop the board LED side up onto the tube at z = 5.70 (3 dots of glue optional);
+   the USB-C shell falls into the 9.60 mm notch, the board edge rests on the tube
+   and the Ø64.60 cavity centres it to 0.30 mm.
+2. Align the plate's bridge with the USB-C pocket and push the stack straight up
+   from below: the board enters the Ø64.60 cavity, the connector slides up the
+   9.60 mm well, the plate enters the Ø65.20 recess and stops on the shoulder at
+   z = 2.00, and the three snaps click into their dimples. The plate's face ends
+   flush with the body's bottom edge, so both stand on the desk.
+3. There is no easy-open recess in this version: the plate stays in.  To open it
+   anyway, lever a thin shim in at the bottom edge and pull straight down; to
+   refit, align the bridge with the port and press it back in.
+
+PRINTING
+- 01_Body_V5 must be printed upside down with the top face on the bed (the STL is
+  already flipped). No bridges: the port pocket's ceiling becomes a floor, and
+  the cavity is a plain flat-topped cylinder, so it needs no support either.
+- 02_BottomPlate_V5 prints bottom face down: the tube, the three snap fins and
+  the bridge all rise upwards and are supported. The fins are 0.40 mm walls;
+  print them vertically so the layers run along the flex direction.
+- 0.4 mm nozzle, 0.20 mm layers, 4 perimeters. About 20 cm³ / 24 g total.
+- If you print PLA, treat the snaps as 1-2 open/close cycles; use PETG for a
+  serviceable lid.
+
+KEY NUMBERS
+  OD 69.40; height 12.80; wall 2.40; top plate 1.80 (R1.50 edge, flat top Ø66.40);
+  plate Ø65.00 x 2.00; body bottom recess Ø65.20, bottom wall 2.10;
+  cavity Ø64.60; PCB seat z = 5.70; LED-to-plate 2.00;
+  snap: 3 fins 0.40 x 4.00 x 3.70, tips 0.25 past the bore (r 32.55),
+  dimples 1.00 deep at z = 4.60;
+  USB-C pocket 13.40 x 7.40 x 1.25, centre z = 4.10; well 9.60 wide, 0.23 per side.

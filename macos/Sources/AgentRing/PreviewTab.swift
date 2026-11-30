@@ -9,7 +9,7 @@ struct PreviewTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageHeader(title: "预览", subtitle: "这就是灯环此刻显示的内容，和硬件收到的是同一帧。") {
+            PageHeader(title: "预览", subtitle: "这就是灯此刻显示的内容，和硬件收到的是同一帧。") {
                 StatusPill(statusText, color: statusColor)
             }
             .padding(.horizontal, Metrics.pagePadding)
@@ -96,7 +96,7 @@ struct PreviewTab: View {
                 .frame(width: 292, height: 292)
                 .blur(radius: 9)
 
-            RingStage(size: 252, base: model.base)
+            RingStage(size: 252, base: model.base, geometry: model.geometry)
         }
         .frame(width: 292, height: 292)
     }

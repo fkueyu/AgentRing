@@ -179,9 +179,17 @@ change what the ring shows.
 | GET | `/preview?state=&effect=` | One-off 72-byte synthetic frame; loopback only |
 | POST | `/preview` | Mirror `{state, effect, ttlMs}` to the ring until the TTL expires; loopback only |
 | DELETE | `/preview` | Drop the preview and restore the live frame; loopback only |
-| GET | `/health` | Liveness, service version, session count, frame/stream counters and the active preview |
+| GET | `/rings` | Paired rings (including legacy entries) |
+| GET | `/pairing` | Pairing window state and candidate rings |
+| POST | `/pairing/open` | `{seconds}` opens the pairing window (30–600 s, default 120) |
+| POST | `/pairing/close` | Closes the window and rejects unfinished candidates |
+| POST | `/pairing/accept` | `{id,name}` pairs the chosen candidate; persists after the ring confirms |
+| POST | `/rings/unpair` | `{id}` forgets a ring: online it calls the ring's `/unpair`, offline it records `revoked` |
+| POST | `/rings/rename` | `{id,name}` renames a ring |
+| POST | `/rings/identify` | `{id}` blinks the ring five times |
+| GET | `/health` | Liveness, service version, session count, frame/stream counters, `hostId`/`hostName`/`pairing`/`rings[]` and the active preview |
 | TCP | `:7802` | Raw frame stream: 72 bytes per tick (~30 fps), one connection |
-| HTTP | ring `:8080` | Firmware OTA (`POST /ota` with `X-AgentRing-Token`, `GET /version`); Wi-Fi/LAN only |
+| HTTP | ring `:8080` | Firmware OTA (`POST /ota` with `X-AgentRing-Token`, `GET /version`), `GET /pair`, `POST /identify` and `POST /unpair`; Wi-Fi/LAN only |
 
 `/capabilities` returns `{version: 2, standby, accents, standbyPalettes,
 effects}`. `accents` and `standbyPalettes` are option lists:
@@ -202,9 +210,11 @@ are meaningful.
 
 `/health` also exposes `version`, `preview` (the active preview state or
 `null`), `frames`, `lanFrames`, `lanLastFrameAt`, `lanLastFrameFrom`,
-`lastFrameAt`, `lastFrameFrom`, plus `streamClients`, `streamFrames`,
-`streamLastFrameAt` and `streamLastFrameFrom`. The app prefers the stream
-counters for ring liveness.
+`lastFrameAt`, `lastFrameFrom`, `hostId`, `hostName`, `pairing:{open,until}`
+and `rings[]` (items: `id,name,pixels,shape,connected,ip,lastFrameAt,lastSeen,
+legacy`), plus `streamClients`, `streamFrames`, `streamLastFrameAt` and
+`streamLastFrameFrom`. The app prefers the stream counters for ring liveness and
+uses `rings[]` for each ring's ownership and online state.
 
 HTTP binds `127.0.0.1:7801` (loopback only). The raw frame stream binds
 `0.0.0.0:7802` so the ESP32 can connect from the LAN. There is no authentication
@@ -212,6 +222,10 @@ or TLS. See [SECURITY.md](../SECURITY.md).
 
 ## Persistence and security
 
+- Pairing identity lives in `identity.json` (`hostId`) and paired rings in
+  `rings.json` (id/name/secret/pixels/shape/lastIp/pairedAt/lastSeen); ids removed
+  while offline stay in `revoked` for 7 days. Both are written atomically.
+  Formats: [pairing protocol](pairing.md#3-persistence).
 - Configuration is written atomically on `POST /config` and on reset.
 - Sessions are serialized to `state.json` 400 ms after an event; heartbeats are
   intentionally not persisted on every tick. A restart restores sessions from

@@ -139,6 +139,9 @@ loopback，适配器必须和 App 在同一台 Mac。见 [配置](configuration.
 
 ## 3. 构建并配网灯环
 
+裸板最快的方式是[网页刷写器](https://ainx.ink/agentring/flash/)：用 Chrome 或 Edge
+打开，USB-C 连上控制器，安装已发布的固件。只有需要改固件本身时，才走下面的源码编译。
+
 按 [硬件](hardware.zh.md) 接线：灯环 DIN 到 **GPIO10**、共地、灯环 5 V，
 必要时加 330 Ω 和电平转换。
 
@@ -152,15 +155,20 @@ FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs"
 "$CLI" upload  -p /dev/cu.usbmodemXXXX --fqbn "$FQBN" firmware/esp32/agentring_ring
 ```
 
-首次开机启动配网 AP `AgentRing-XXXX`（channel 6）， captive portal 在
-`http://192.168.4.1/`。选择 2.4 GHz 网络保存后 portal 关闭。串口 115200 备用：
+首次开机启动配网 AP `AgentRing-<ring_id>`（8 位 hex，channel 6）， captive portal 在
+`http://192.168.4.1/`。选择 2.4 GHz 网络，确认灯的形态与灯珠数（默认 24 颗灯环），
+保存后 portal 关闭。App 会从连接问候里读取这两个值，预览与实体始终一致。串口 115200 备用：
 
 ```text
 wifi            串口配网
 wifi portal     重新打开配网 AP
 wifi status     显示 SSID / IP / RSSI / MAC
 wifi clear      清除 Wi-Fi
-info            LED 引脚/数量、帧间隔、Wi-Fi 状态、portal 地址
+pair            查看配对状态
+pair clear      清除配对并重启
+geometry        查看灯珠数与形态
+geometry 60 strip   设置 1–300 颗、灯环或灯条（写入 NVS）
+info            LED 引脚/数量/形态、帧间隔、Wi-Fi 状态、portal 地址
 reboot
 ```
 
@@ -181,10 +189,25 @@ curl -s http://127.0.0.1:7801/health | python3 -m json.tool
 
 App 的 **通用 → 连接** 卡片显示灯环 IP 和 fps。
 
+### 配对灯环
+
+固件 0.10.0 起，灯环与 Mac 首次使用需要显式配对一次；v1 旧固件仍能免配接收帧。
+
+1. 先升级 Mac 上的 App，再让灯环在线并通过 **通用 → 灯环 → 更新固件** 升到 0.10.0；
+   旧灯环会先以“旧灯环”形式收帧。
+2. **通用 → 灯环 → 配对灯环…** 打开 2 分钟窗口；灯环进入蓝色呼吸并出现在候选列表后
+   选中 **配对**，灯环白闪 3 次即成功。
+3. 多台 Mac / 多个灯环各自配对，互不串台。灯环换主人时在 App 里 **忘记此灯环…**，
+   或 10 秒内连续断电重插 3 次。
+
+前提：Mac 与灯环在同一广播域、允许 mDNS 组播、AP 未开 client isolation（企业/访客
+Wi-Fi 常见，一开就发现不到）。协议与排错见[灯环配对协议](pairing.zh.md)。
+
 ## 4. 验收
 
 - [ ] `curl /health` 返回 `ok: true`、版本和持续增长的 `streamFrames`。
 - [ ] 侧边栏显示 **服务已连接** 和 **灯环在线**。
+- [ ] **通用 → 灯环** 列出已配对灯环；配对后灯环白闪 3 次并开始收帧。
 - [ ] **来源** 页对你使用的 agent 至少有一个「已接入」。
 - [ ] **预览** 页列出会话，灯环显示对应颜色/动效。
 - [ ] **灯光 → 状态** 预览同时作用于屏幕和物理灯环。

@@ -1,185 +1,105 @@
-<p align="center"><img src="macos/Resources/Logo.png" width="112" alt="AgentRing logo"></p>
+<p align="center"><img src="macos/Resources/Logo.png" width="112" alt="AgentRing"></p>
 
 # AgentRing
 
 [中文](README.md) · [English](README.en.md) · [Website](https://ainx.ink/agentring/)
 
-Turn the live state of the AI agents on your Mac into a visual signal on a ring
-of 24 WS2812B LEDs.
+Turn your AI agents' live status into a desk light: a macOS menu-bar app plus an
+ESP32-C3 ring or strip.
 
-AgentRing is a local-first macOS app with the state machine, renderer and local
-service built in. It collects Codex / DeepSeek Harness / Claude Code activity,
-renders a 72-byte RGB frame and serves it to its own preview and to the ESP32-C3
-ring. There is no external Node daemon and no launchd helper.
+[Website](https://ainx.ink/agentring/) · [Web flasher](https://ainx.ink/agentring/flash/) · [Install](docs/installation.md) · [Usage](docs/usage.md)
 
-Current version **0.9.0** · [Website](https://ainx.ink/agentring/) · [Installation](docs/installation.md) · [Usage](docs/usage.md) · [Changelog](CHANGELOG.md)
+> **GitHub hosts the source code and documentation only — no compiled builds.**
+> Install the app from the Mac App Store; flash the firmware with the web
+> flasher, then update it over Wi-Fi from the app.
 
 ![Preview](docs/images/settings-preview.png)
 
-The screenshot shows the Chinese interface; switch the app to English in
-**General → Language**.
+## Download the app
 
-## Features
+- **Mac App Store**: coming soon; this line will link to the listing once it is live.
+- Requires macOS 14 or later.
+- No hardware needed to explore the interface: **General → Preferences → Demo mode**
+  replaces live sessions with synthetic ones.
+- Before the App Store listing is live, developers can build from source (see
+  [Development](docs/development.md)).
 
-- **Status at a glance**: waiting for approval, error, editing, running a tool, waiting for the model, done and idle each get their own colour and effect; standby and running share one palette family (mono / neon / sunset / mint / aurora / ember / rainbow), while waiting, done and error always keep their reminder colours.
-- **One frame, one truth**: the Swift `FrameRenderer` in `macos/AgentRingCore/` is the only renderer. The app preview reads `/frame` and the ESP32 reads the persistent TCP frame stream on 7802, so both consume the same bytes.
-- **Self-contained service**: the app hosts the HTTP API (`127.0.0.1:7801`), the TCP stream (`0.0.0.0:7802`), config/state persistence and Bonjour discovery in-process. The runtime no longer needs Node or launchd.
-- **Native macOS app**: a SwiftUI menu-bar utility; the settings window has four pages — Preview, Lighting, Sources and General — with the live session list in the lower half of Preview.
-- **Bilingual**: **General → Language** switches the interface between 中文 and English and follows the system by default.
-- **Demo mode**: **General → Maintenance** can replace the live sessions with three synthetic agents, so the preview, menu bar and ring motion can be demonstrated without any agent or hardware.
-- **Firmware update**: **General → Ring firmware** checks the official manifest, downloads the app image and verifies its SHA-256. App Store builds update over Wi-Fi (OTA, inactive `min_spiffs` partition); the direct/recovery build can also flash over native USB-Serial/JTAG. Wi-Fi/NVS are preserved.
-- **Preview matches the ring**: when you audition an effect under **Lighting → States**, the ring shows the same composed frame; leaving the preview restores the live state right away.
-- **The Sources page checks its own bridge**: it detects DeepSeek Harness / Codex / Claude Code and reads whether the DSH plugin and the Codex / Claude hooks are installed. Hook installation is currently a repo command (`npm run install:codex` / `install:claude`); other tools can report events to `/ingest`.
-- **DSH host plugin**: lifecycle, tool calls, approvals and `ask_user_question` are all reported.
-- **Wireless provisioning**: without Wi-Fi the board starts an `AgentRing-XXXX` hotspot; open `192.168.4.1` on a phone to provision; settings are stored in NVS.
-- **Reproducible setup**: Swift 6 tests for the state/config/renderer core, plugin tests, an SPM/Xcode build and Arduino CLI firmware builds.
+<!-- App Store: replace “coming soon” with the https://apps.apple.com/... link when live. -->
 
-## Structure
+## Supported hardware
+
+| Item | Requirement |
+|---|---|
+| Controller | ESP32-C3, 4 MB flash, native USB (driver-free USB-C data cable) |
+| LEDs | WS2812B ring or strip, 1–300 pixels; 24-LED ring by default |
+| Wiring | DIN → **GPIO10**; LEDs on their own 5 V supply, common ground; 330 Ω series resistor, 3.3 → 5 V level shifter recommended |
+| Power | ~60 mA per LED at full white: ~1.44 A for 24, ~3.6 A for 60 |
+| Enclosure | V5 3D-printed case: [hardware/enclosure/v5](hardware/enclosure/v5/) |
+| Firmware | 0.10.0+ (required for pairing; older firmware still streams unpaired); first flash with the web flasher, then Wi-Fi OTA from the app |
+
+You do not need a pre-flashed controller: any ESP32-C3 board with native USB
+plus a WS2812B ring or strip works. The light and the Mac must share a 2.4 GHz
+network.
+
+## Using it
+
+1. **Flash the firmware**: open the [web flasher](https://ainx.ink/agentring/flash/)
+   in Chrome or Edge, connect the controller over USB-C and install. Blank boards
+   only.
+2. **Provision**: after it reboots, join the `AgentRing-<ring_id>` hotspot, open
+   `http://192.168.4.1/`, pick a 2.4 GHz network and confirm the LED shape
+   (ring/strip) and pixel count.
+3. **Install the app**: get AgentRing from the Mac App Store and open it. The
+   menu-bar icon appears and the light is discovered. Pair once under
+   **General → Ring → Pair a ring…** (several Macs and rings each pair with their
+   own counterpart).
+4. **Connect agents**: use the **Sources** page to install the DeepSeek Harness
+   plugin, or the Codex / Claude Code hooks. Their files live outside the app
+   sandbox; the app only detects them and links to the guide.
+5. **Tune the light**: **Lighting** controls brightness, palette, effects and
+   standby; **Preview** shows exactly the frame the hardware receives.
+6. **Update firmware**: **General → Ring → OTA update**. It writes the inactive
+   partition and keeps Wi-Fi and geometry settings.
+
+Full steps: [Installation](docs/installation.md) · [Usage](docs/usage.md) · [Pairing](docs/pairing.md).
+
+## Hardware and enclosure
+
+- Wiring, power, provisioning and troubleshooting: [Hardware](docs/hardware.md)
+- V5 enclosure (STLs, Blender source, print/assembly notes):
+  [hardware/enclosure/v5](hardware/enclosure/v5/)
+- V5 is the only enclosure version kept in the repository.
+
+## Source and development
+
+This repository only carries source code and documentation — no app or firmware
+builds. Layout:
 
 ```text
-AgentRing/
-├── macos/
-│   ├── AgentRingCore/      Swift 6 state machine, config, frame renderer + tests
-│   ├── Sources/AgentRing/  SwiftUI app + embedded HTTP/TCP service
-│   └── build.sh
-├── packages/dsh-plugin/    DeepSeek Harness host plugin
-├── firmware/esp32/         ESP32-C3 + 24×WS2812B
-├── hardware/               3D-printed enclosure and real photos
-├── scripts/                hook shim and optional Codex / Claude hook installers
-├── docs/                   Installation, usage, architecture, configuration, hardware, development, decisions
-└── tools/                  Terminal preview, PNG rendering
+macos/AgentRingCore/      Swift state machine, config, geometry and frame renderer
+macos/Sources/AgentRing/  SwiftUI app with the embedded HTTP/TCP service
+packages/dsh-plugin/      DeepSeek Harness plugin
+firmware/esp32/           ESP32-C3 firmware
+hardware/enclosure/v5/    V5 3D-printed enclosure
+scripts/                  Hook shim and installers
+docs/                     Installation, usage, architecture, config, hardware, development
 ```
 
-```text
-DSH ──plugin───────┐
-                   ├─→ AgentRing.app (127.0.0.1:7801) ─→ TCP stream 7802 (72B @30fps) ─→ ESP32-C3 ─→ 24×WS2812B
-Codex ──hooks──────┘          │
-                              └─→ in-app preview / frame
-```
-
-## Quick start
-
-### Requirements
-
-macOS 14+, Xcode 27 / Swift 6, the Xcode command line tools; the app icon needs
-Python 3 + Pillow (`python3 -m pip install pillow`); firmware flashing needs
-Arduino IDE 2.x + esp32 core 3.x. The parts list is in
-[Hardware](docs/hardware.md).
-
-Node.js 22+ is **not** needed to run AgentRing. It is only used by the DSH plugin
-tests and the optional Codex / Claude hook installers.
-
-### 1. Build and install the app
+Build and test (Xcode 27 / Swift 6):
 
 ```sh
-git clone <repo-url> AgentRing
-cd AgentRing
 swift test --package-path macos/AgentRingCore
 ./macos/build.sh
-cp -R dist/AgentRing.app /Applications/
-open /Applications/AgentRing.app
 ```
 
-The app starts its embedded service automatically and advertises
-`_agentring._tcp`. A menu-bar item appears with no Dock icon. If the icon is
-hidden by Thaw / Bartender / Ice or by macOS “System Settings → Menu Bar”, allow
-AgentRing to show there first.
+See [Development](docs/development.md) for the full guide, and read
+[CONTRIBUTING.md](CONTRIBUTING.md) before sending changes.
 
-### 2. Verify the local service and ring
+## Links
 
-```sh
-curl -s http://127.0.0.1:7801/health | python3 -m json.tool
-# sessions, frames, streamClients, streamFrames
-```
-
-The ring finds the Mac over Bonjour and connects to TCP `7802`; a healthy result
-has `streamClients: 1` and a growing `streamFrames`. The app's **General** page
-shows the same state.
-
-### 3. Install the DSH plugin
-
-```sh
-dsh plugin --profile desktop add "$PWD/packages/dsh-plugin"
-```
-
-Restart DSH after changing plugin code, or toggle the bundle off and on in
-Plugins. The Sources page detects whether DSH itself and the plugin are
-installed.
-
-### 4. Connect Codex / Claude Code
-
-Install the hooks from the repo:
-
-```sh
-npm run install:codex     # Codex only
-npm run install:claude    # Claude Code only
-```
-
-The installers merge into `~/.codex/hooks.json` / `~/.claude/settings.json`,
-keep existing hooks, back up the files and are idempotent. The Sources page
-detects the result; one-click installation from inside the app is still on the
-App Store work list.
-
-### 5. Compile and flash the firmware
-
-```sh
-CLI="/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli"
-FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs"
-"$CLI" compile --fqbn "$FQBN" firmware/esp32/agentring_ring
-"$CLI" upload  -p /dev/cu.usbmodemXXXX --fqbn "$FQBN" firmware/esp32/agentring_ring
-```
-
-On first boot the board starts an `AgentRing-XXXX` hotspot; connect from a
-phone and open `http://192.168.4.1/` to provision, or type `wifi` on the serial
-console at 115200. The ring finds the Mac on the same subnet over
-`_agentring._tcp`; set a static `AGENTRING_HOST` in `config.h` if needed.
-
-### 6. Acceptance checks
-
-- at least one “Wired” on the Sources page;
-- a running session appears on the Preview page;
-- clicking an effect under Lighting → States makes the ring show the same frame;
-- `curl /health` reports `streamClients` 1 and a growing `streamFrames`.
-
-See [Installation](docs/installation.md) for the full install, upgrade,
-uninstall and troubleshooting flow; see [Usage](docs/usage.md) for the
-interface and day-to-day operation.
-
-## Documentation
-
-| Document | What it covers |
-|---|---|
-| [Installation](docs/installation.md) | Requirements, app/embedded service/firmware, connecting agents, upgrade and uninstall, troubleshooting |
-| [Usage](docs/usage.md) | The four pages, states and palettes, previews, sources, shortcuts, FAQ |
-| [Architecture](docs/architecture.md) | Data flow, state machine, rendering, plugin, app and embedded service |
-| [Configuration and API](docs/configuration.md) | Config keys, palettes/effects, source detection, HTTP endpoints |
-| [Hardware](docs/hardware.md) | Wiring, power, provisioning, flashing, troubleshooting |
-| [Development](docs/development.md) | Directory conventions, tests, builds, plugin hot reload, release checklist |
-
-## Status and limitations
-
-- Current version 0.9.0; config is v3. The external Node daemon was removed in this development line; the app hosts the service itself.
-- The primary integration today is DeepSeek Harness; the Codex / Claude Code hooks can be installed from the repo, but are not installed by default. Claude Code's `StopFailure` also drives the error state.
-- The local service has no authentication: HTTP binds loopback only; the read-only TCP frame stream on `7802` is open to the LAN. Use it on trusted networks only.
-- One-click hook installation and the App Store distribution path (USB flasher, sandbox file access, TestFlight) are still in progress.
-- The firmware provisioning hotspot is open by default; set `AP_PASSWORD` in `config.h`.
-- The app is ad-hoc signed; distribution needs Developer ID + notarization.
-- Brightness and colour of the glowing ring follow the physical LEDs; the app preview adds halo and opacity polish on top.
-
-## Development
-
-```sh
-npm test                              # DSH plugin test
-swift test --package-path macos/AgentRingCore   # 29 core tests
-swift build -c release --package-path macos
-./macos/build.sh
-npm run version:check                 # VERSION matches package.json files
-```
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting. Security issues:
-[SECURITY.md](SECURITY.md). Community expectations:
-[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
-
-## License
-
-MIT, see [LICENSE](LICENSE).
+- Website: <https://ainx.ink/agentring/>
+- Web flasher: <https://ainx.ink/agentring/flash/>
+- Support: <https://ainx.ink/agentring/support/>
+- Privacy: <https://ainx.ink/agentring/privacy/>
+- Changelog: [CHANGELOG.md](CHANGELOG.md)
+- License: MIT, see [LICENSE](LICENSE)

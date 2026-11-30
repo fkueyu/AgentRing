@@ -2,8 +2,8 @@
 
 This folder contains the Mac App Store screenshots and localized metadata for
 AgentRing. Screenshots are 2560 × 1600 PNGs; each language has three pages:
-Preview, Lighting and General. They were captured from the App Store build with
-Demo mode enabled. Sources is not shown because the sandboxed build only links
+Preview, Lighting and General. They were captured from the app with Demo mode enabled
+(the App Store target renders the same interface). Sources is not shown because the sandboxed build only links
 to the external agent setup guide.
 
 The full copy/paste listing, including category, age rating, privacy, export
@@ -18,7 +18,7 @@ Metadata files use App Store Connect's field names:
 - `support_url.txt`, `marketing_url.txt`, `privacy_url.txt`
 - `release_notes.txt`, `review_notes.txt`
 
-App version: **0.9.0**.
+App version: **0.10.0**.
 
 Before uploading:
 
@@ -34,5 +34,16 @@ Before uploading:
 7. Submit with the review notes, especially the Demo mode steps.
 
 The App Store target has App Sandbox, Hardened Runtime, network client/server
-and no USB entitlement. Firmware updates use OTA. The direct-download build
-(`./macos/build.sh`) keeps the USB flasher for recovery.
+and no USB entitlement. Firmware updates use OTA in every build; blank boards
+and recovery use the web flasher at <https://ainx.ink/agentring/flash/>. The
+direct-download build (`./macos/build.sh`) is feature-identical.
+
+`com.apple.security.network.server` is deliberate: the app listens on TCP 7802
+because the ring connects to it (Bonjour `_agentring._tcp`), and on
+127.0.0.1:7801 for the embedded API its own UI and the CLI hooks use. App Review
+flagged this entitlement as unused during the 0.9.0 submission; the reply and
+the verification steps are in
+[`app-review-entitlement-reply.md`](app-review-entitlement-reply.md), and the
+same justification is the first section of `metadata/*/review_notes.txt`.
+Do not delete the entitlement to clear the warning — the ring and the hooks stop
+working.

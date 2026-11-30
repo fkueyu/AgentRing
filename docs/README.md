@@ -6,10 +6,11 @@
 |---|---|
 | [Installation](installation.md) | Requirements, app/embedded service/firmware deployment, agent hookup, upgrade, uninstall and troubleshooting |
 | [Usage](usage.md) | Menu bar, the four pages, states and colours, previews, sources, shortcuts and FAQ |
+| [Ring pairing](pairing.md) | Ring/Mac identity, mDNS TXT, handshake, pairing/unpair, multiple rings and the acceptance matrix |
 | [Architecture](architecture.md) | Components, data flow, state machine, rendering, embedded service, plugin and app design |
 | [Configuration](configuration.md) | `~/.agentring/config.json`, palettes, effects, HTTP API |
 | [Hardware](hardware.md) | ESP32-C3 wiring, power, provisioning, flashing, troubleshooting |
-| [Development](development.md) | Local setup, tests, build, plugin reload and the release checklist |
+| [Development](development.md) | Local setup, tests, build, plugin reload and the source-only release checklist |
 | [Decisions](decisions.md) | Why polling, the raw TCP frame stream, loopback-only APIs, one palette vocabulary and manifest-based agent detection |
 
 Screenshots use the Chinese interface; switch the app to English in **General → Language** if you prefer English labels.

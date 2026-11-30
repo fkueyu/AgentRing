@@ -6,7 +6,8 @@
 
 | Version | Supported |
 |---|---|
-| 0.9.x | Yes |
+| 0.10.x | Yes |
+| 0.9.x | No |
 | 0.4.x | No |
 | 0.2.x | No |
 | 0.1.x | No |

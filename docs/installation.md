@@ -156,6 +156,11 @@ colour. Events are loopback-only, so the adapter must run on the same Mac. See
 
 ## 3. Build and provision the ring
 
+The fastest path for a blank board is the [web flasher](https://ainx.ink/agentring/flash/):
+open it in Chrome or Edge, connect the controller over USB-C and install the
+released firmware. Build from source below only when you are changing the
+firmware itself.
+
 Wire the board and ring as described in [Hardware](hardware.md): ring DIN to
 **GPIO10**, common ground, 5 V for the ring, 330 Ω in series and a level shifter
 if needed.
@@ -170,16 +175,22 @@ FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs"
 "$CLI" upload  -p /dev/cu.usbmodemXXXX --fqbn "$FQBN" firmware/esp32/agentring_ring
 ```
 
-On first boot the board starts a setup AP `AgentRing-XXXX` (channel 6) with a
-captive portal at `http://192.168.4.1/`. Pick the 2.4 GHz network, save, and the
-portal closes. Serial fallback at 115200:
+On first boot the board starts a setup AP `AgentRing-<ring_id>` (8 hex characters, channel 6) with a
+captive portal at `http://192.168.4.1/`. Pick the 2.4 GHz network, confirm the
+LED shape and pixel count (default 24 / ring), save, and the portal closes. The
+app reads both from the ring's stream hello, so the preview and the hardware
+stay in step. Serial fallback at 115200:
 
 ```text
 wifi            serial provisioning
 wifi portal     start the setup AP again
 wifi status     show SSID / IP / RSSI / MAC
 wifi clear      erase saved Wi-Fi
-info            LED pin/count, frame interval, Wi-Fi state, portal URL
+pair            show pairing state
+pair clear      clear pairing and restart
+geometry        show pixel count and shape
+geometry 60 strip   set 1–300 pixels, ring or strip (persisted in NVS)
+info            LED pin/count/shape, frame interval, Wi-Fi state, portal URL
 reboot
 ```
 
@@ -201,10 +212,31 @@ curl -s http://127.0.0.1:7801/health | python3 -m json.tool
 
 The app's **General → Connection** card shows the ring IP and fps.
 
+### Pairing the ring
+
+From firmware 0.10.0 on, a ring is paired with a Mac explicitly once; old v1
+firmware still receives frames without pairing.
+
+1. Update the app on the Mac first, then bring the ring online and update it to
+   0.10.0 through **General → Ring → Update firmware**; an old ring keeps
+   receiving frames as a “Legacy ring” in the meantime.
+2. Open **General → Ring → Pair a ring…** for a two-minute window; the ring
+   breathes blue and appears as a candidate. Pick it and click **Pair**; the ring
+   blinks white three times when done.
+3. Several Macs and rings each pair with their own counterpart and do not
+   cross-talk. To hand a ring to a new owner, use **Forget this ring…** in the
+   app, or unplug and replug it three times within ten seconds.
+
+Prerequisites: the Mac and the ring share a broadcast domain, mDNS multicast is
+allowed and AP client isolation is off (common on enterprise/guest Wi-Fi; with it
+on, discovery fails). Protocol and troubleshooting:
+[Ring pairing protocol](pairing.md).
+
 ## 4. Verification checklist
 
 - [ ] `curl /health` reports `ok: true`, a version and a growing `streamFrames`.
 - [ ] The sidebar shows **Service connected** and **Ring online**.
+- [ ] **General → Ring** lists the paired ring; after pairing the ring blinks white three times and starts receiving frames.
 - [ ] **Sources** shows at least one **Wired** for the agents you use.
 - [ ] **Preview** lists sessions and the ring shows their colours/motion.
 - [ ] **Lighting → States** previews an effect on both the screen and the physical ring.

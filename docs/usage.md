@@ -166,6 +166,26 @@ they take effect on the ring as soon as events arrive.
 - **Ring firmware**: check the official manifest, pick the ESP32 USB-Serial/JTAG port, download the app image (SHA-256 verified) and flash it at `0x10000`. Wi-Fi/NVS are preserved. Do not unplug USB while flashing; a blank board needs the full recovery image.
 - **About**: app version, service version, hardware summary, menu-bar behaviour.
 
+### Rings (multiple rings and pairing)
+
+- **Ring card**: **General → Ring** lists paired rings (name, pixel count, shape, IP
+  and online state). The row menu offers **Identify** (blinks five times),
+  **Rename…**, **Edit LEDs…**, **Update firmware…** and **Forget this ring…**.
+- **Pairing**: click **Pair a ring…** to open a two-minute window; an unpaired ring
+  breathes blue and appears as a candidate. Pick it and click **Pair**; the ring
+  blinks white three times, and only this Mac can drive it afterwards.
+- **Offline reset**: if the ring is bound to another Mac or cannot be found, unplug
+  and replug it three times within ten seconds. It clears its pairing and returns
+  to blue breathing, waiting to be paired again.
+- **Old firmware**: v1 rings still receive frames and are labelled “Legacy ring”.
+  Update the firmware first, then pair; until paired, no Mac claims them
+  automatically.
+- **Teams / one Wi-Fi**: each Mac pairs with its own ring; several Macs and rings on
+  one LAN do not cross-talk, and OTA and geometry only touch the selected ring.
+- **Prerequisites**: the Mac and the ring must share a broadcast domain, allow mDNS
+  multicast and have AP client isolation off; otherwise discovery fails (see
+  [installation](installation.md#troubleshooting)).
+
 ## States, colours and timing
 
 | State | Label | When | Colour behaviour |
