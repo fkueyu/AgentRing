@@ -1,8 +1,8 @@
 // identity.h — 灯环的稳定身份：ring_id、mDNS 主机名/实例名、配网 AP SSID。
 //
-// ring_id 取 MAC 后 4 字节的小写 hex（8 位），由 ESP.getEfuseMac() 低 32 位
-// 格式化。同一局域网里可能有多个灯环，Mac 和 App 都靠这个 id 区分它们
-// （docs/pairing.zh.md §2）。
+// ring_id 取 MAC 后 4 字节（OUI 末字节 + 3 字节序列号）的小写 hex（8 位），
+// 由 ESP.getEfuseMac() 的 mac[2..5] 格式化。同一局域网里可能有多个灯环，
+// Mac 和 App 都靠这个 id 区分它们（docs/pairing.zh.md §2）。
 
 #pragma once
 

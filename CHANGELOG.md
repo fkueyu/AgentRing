@@ -14,6 +14,16 @@ All notable changes are documented here. The format follows
   placeholder. The ring and its session count are now one template image and the
   item is sized to the artwork, so it matches the other icons and reads the same
   everywhere.
+- Two rings from the same batch no longer overwrite each other in the app. The
+  firmware derived `ring_id` from the low 32 bits of the MAC, which only cover
+  the OUI and the first serial byte, so consecutive chips got the same id and
+  pairing the second ring replaced the first record. Firmware now builds the
+  id from the last 4 MAC bytes.
+- A ring that comes back with a new id keeps its record: the app looks the
+  secret up across all rings and moves the entry to the new id, preserving the
+  name and paired date. Paired hellos whose secret the Mac does not know are
+  answered with `revoke`, so a ring with an outdated pairing clears itself
+  instead of retrying forever.
 
 ## [0.10.0] - 2026-11-30
 

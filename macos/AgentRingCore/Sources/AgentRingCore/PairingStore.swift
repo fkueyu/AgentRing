@@ -110,6 +110,17 @@ public final class PairingStore: @unchecked Sendable {
         return record.secret == secret.lowercased()
     }
 
+    /// Find the record that owns `secret`, whatever id it was stored under.
+    /// A ring that comes back with a different id (firmware changed how the id
+    /// is derived) is still the same authorised ring, because the secret is the
+    /// authorisation and the id is only a routing hint.
+    public func ring(matchingSecret secret: String) -> RingRecord? {
+        lock.lock()
+        defer { lock.unlock() }
+        let key = secret.lowercased()
+        return file.rings.first { $0.secret == key }
+    }
+
     /// Revoked ids are still rejected after removal; expired entries are
     /// treated as gone (and purged on the next write).
     public func isRevoked(id: String, now: Date = Date()) -> Bool {
@@ -142,6 +153,30 @@ public final class PairingStore: @unchecked Sendable {
         file.revoked.removeAll { $0.id == clean.id }
         try saveLocked()
         return clean
+    }
+
+    /// Move an existing record to a new id, keeping its name and `pairedAt`.
+    /// Returns the moved record, or nil when `id` is unknown. If `newID` is
+    /// already taken, the moved record wins (the secret proved it is the real
+    /// owner of that slot).
+    @discardableResult
+    public func rekey(id: String, to newID: String, now: Date = Date()) throws -> RingRecord? {
+        lock.lock()
+        defer { lock.unlock() }
+        let oldKey = id.lowercased()
+        let newKey = newID.lowercased()
+        guard oldKey != newKey,
+              let index = file.rings.firstIndex(where: { $0.id == oldKey })
+        else { return nil }
+        var record = file.rings.remove(at: index)
+        file.rings.removeAll { $0.id == newKey }
+        record.id = newKey
+        record.lastSeen = Self.timestamp(now)
+        file.rings.append(record)
+        file.revoked.removeAll { $0.id == newKey }
+        lastMarkSeenWrite[oldKey] = nil
+        try saveLocked()
+        return record
     }
 
     public func remove(id: String) throws {

@@ -521,8 +521,30 @@ final class FrameStreamServer: @unchecked Sendable {
                 sendLine(StreamLine.revoke, to: id, thenClose: true)
                 return
             }
-            guard let record = store.ring(id: ringID) else {
-                reject(id)
+            var known = store.ring(id: ringID)
+            if known == nil, let previous = store.ring(matchingSecret: secret) {
+                // The ring derives its id differently than when it was paired
+                // (firmware changed the scheme). The secret is the durable
+                // authorisation, so move the record to the new id and keep its
+                // name instead of rejecting a ring the user already paired.
+                if let adopted = try? store.rekey(id: previous.id, to: ringID) {
+                    NSLog("AgentRing ring \(previous.id) returned as \(ringID)")
+                    ringLastIP[previous.id] = nil
+                    // The default name embeds the id; follow the new id so the
+                    // list does not show a ring named after an id it no longer
+                    // has. A name the user typed is left alone.
+                    if adopted.name == L10n.ringDefaultName(previous.id) {
+                        try? store.rename(id: ringID, name: L10n.ringDefaultName(ringID))
+                    }
+                    known = store.ring(id: ringID) ?? adopted
+                }
+            }
+            guard let record = known else {
+                // No record and no secret match: this Mac's authorisation for
+                // the ring is gone. Revoke so the ring clears its stale NVS
+                // pairing and can be paired again with one click, instead of
+                // retrying forever.
+                sendLine(StreamLine.revoke, to: id, thenClose: true)
                 return
             }
             guard record.secret == secret else {

@@ -18,12 +18,18 @@
 
 | 对象 | 规则 | 示例 |
 |---|---|---|
-| `ring_id` | 固件 `ESP.getEfuseMac()` 的低 32 位（小端，即 MAC 前 4 字节倒序），格式化为 8 位小写 hex。Mac 只透传，不自行换算 | `65123456` |
+| `ring_id` | 固件取 MAC 后 4 字节（`ESP.getEfuseMac()` 的 `mac[2..5]`，即 OUI 末字节 + 3 字节序列号），格式化为 8 位小写 hex。Mac 只透传，不自行换算 | `c18e1234` |
 | 灯环 mDNS 主机名 | `agentring-<ring_id>.local` | `agentring-65123456.local` |
 | 灯环 mDNS 实例名 | `AgentRing-<ring_id>` | `AgentRing-65123456` |
 | 灯环配网 AP SSID | `AgentRing-<ring_id>` | `AgentRing-65123456` |
 | `host_id` | Mac 首次启动生成的 UUID v4，小写带连字符，持久化 | `9f1c…` |
 | `host_name` | 本机名 `Host.current().localizedName`，每次启动重新取，不持久化 | `pengyu 的 MacBook Pro` |
+
+`ring_id` 必须能区分同一批次的灯环。0.10.0 及更早的固件取 MAC 的低 32 位，那只是
+OUI 加序列号首字节，两片连号芯片会得到同一个 id；Mac 端 `rings.json` 以 id 为主键，
+配第二台时就把第一台覆盖了。新固件改用 MAC 后 4 字节。升级后同一盏灯的 id 会变，
+所以 App 收到 `state=paired` 且 id 未知时，先按 secret 找回原记录并把 id 迁过去，
+名字和配对时间保留；secret 也对不上时回 `revoke`，让灯清掉失效配对，而不是一直重试。
 
 ### mDNS 广告
 

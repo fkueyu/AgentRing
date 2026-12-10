@@ -24,12 +24,21 @@ allowed, AP/client isolation off.
 
 | Object | Rule | Example |
 |---|---|---|
-| `ring_id` | Low 32 bits of `ESP.getEfuseMac()` (little-endian, i.e. the first 4 MAC bytes reversed), formatted as 8 lowercase hex characters. The Mac passes it through verbatim | `65123456` |
+| `ring_id` | The last 4 MAC bytes (`mac[2..5]` of `ESP.getEfuseMac()`, i.e. the last OUI byte plus the 3-byte serial), formatted as 8 lowercase hex characters. The Mac passes it through verbatim | `c18e1234` |
 | Ring mDNS hostname | `agentring-<ring_id>.local` | `agentring-65123456.local` |
 | Ring mDNS instance | `AgentRing-<ring_id>` | `AgentRing-65123456` |
 | Ring setup AP SSID | `AgentRing-<ring_id>` | `AgentRing-65123456` |
 | `host_id` | UUID v4 generated on the Mac's first start, lowercase with hyphens, persisted | `9f1c…` |
 | `host_name` | `Host.current().localizedName`, re-read each launch, not persisted | `pengyu's MacBook Pro` |
+
+`ring_id` has to tell apart rings from the same batch. Firmware 0.10.0 and older used
+the low 32 bits of the MAC, which are the OUI plus the first serial byte, so two
+consecutive chips produced the same id. The Mac keys `rings.json` by id, so pairing the
+second ring overwrote the first. New firmware uses the last 4 MAC bytes. A ring's id
+changes when it upgrades, so on a `state=paired` hello with an unknown id the app looks
+the record up by secret and moves it to the new id, keeping the name and paired date. If
+the secret is unknown too, the app replies `revoke` so the ring drops the stale pairing
+instead of retrying forever.
 
 ### mDNS advertising
 

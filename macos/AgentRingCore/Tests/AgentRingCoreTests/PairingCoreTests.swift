@@ -162,6 +162,57 @@ final class PairingCoreTests: XCTestCase {
         XCTAssertFalse(store.isRevoked(id: "65123456"))
     }
 
+    func testSecretLookupFindsRecordUnderAnotherID() throws {
+        let (store, directory) = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let home = PairingSecret.make()
+        let office = PairingSecret.make()
+        try store.upsert(RingRecord(id: "8ec13de8", name: "家里", secret: home))
+        try store.upsert(RingRecord(id: "11223344", name: "办公室", secret: office))
+
+        XCTAssertEqual(store.ring(matchingSecret: home)?.name, "家里")
+        XCTAssertEqual(store.ring(matchingSecret: home.uppercased())?.id, "8ec13de8")
+        XCTAssertNil(store.ring(matchingSecret: PairingSecret.make()))
+    }
+
+    func testRekeyKeepsNameAndPairedAt() throws {
+        let (store, directory) = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let secret = PairingSecret.make()
+        try store.upsert(RingRecord(id: "8ec13de8", name: "书桌灯环", secret: secret))
+        let before = try XCTUnwrap(store.ring(id: "8ec13de8"))
+
+        let moved = try store.rekey(id: "8EC13DE8", to: "C18E1234")
+        XCTAssertEqual(moved?.id, "c18e1234")
+        XCTAssertEqual(moved?.name, "书桌灯环")
+        XCTAssertEqual(moved?.pairedAt, before.pairedAt)
+        XCTAssertNil(store.ring(id: "8ec13de8"))
+
+        let reloaded = PairingStore(fileURL: store.url)
+        XCTAssertEqual(reloaded.allRings().count, 1)
+        XCTAssertEqual(reloaded.ring(id: "c18e1234")?.secret, secret)
+    }
+
+    func testRekeyReplacesExistingIDAndClearsRevoked() throws {
+        let (store, directory) = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let secret = PairingSecret.make()
+        try store.upsert(RingRecord(id: "8ec13de8", name: "我给它起的名字", secret: secret))
+        try store.addRevoked(id: "c18e1234")
+
+        let moved = try store.rekey(id: "8ec13de8", to: "c18e1234")
+        XCTAssertEqual(moved?.name, "我给它起的名字")
+        XCTAssertEqual(store.allRings().count, 1)
+        XCTAssertFalse(store.isRevoked(id: "c18e1234"))
+    }
+
+    func testRekeyUnknownReturnsNil() throws {
+        let (store, directory) = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        XCTAssertNil(try store.rekey(id: "deadbeef", to: "c18e1234"))
+        XCTAssertNil(try store.rekey(id: "8ec13de8", to: "8ec13de8"))
+    }
+
     func testHostIdentityPersists() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("agentring-identity-\(UUID().uuidString)", isDirectory: true)

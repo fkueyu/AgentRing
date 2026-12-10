@@ -11,10 +11,13 @@ static String s_mdnsInstance;
 static String s_apSsid;
 
 void identityBegin() {
-  // 协议 §2 规定 ring_id = ESP.getEfuseMac() 低 32 位按 %08x 格式化（小写）。
-  // 固定 8 位，高位不足时左侧补 0（例如 0x0000abcd）。
-  uint32_t low = (uint32_t)ESP.getEfuseMac();
-  snprintf(s_ringId, sizeof(s_ringId), "%08x", (unsigned)low);
+  // 协议 §2 规定 ring_id = MAC 后 4 字节（OUI 末字节 + 3 字节序列号）的小写 hex。
+  // ESP.getEfuseMac() 把 MAC 的 6 个字节放在返回值的低 6 字节里，mac[0] 是低字节；
+  // 只有 mac[2..5] 含序列号。旧实现取低 32 位，等于 OUI + 序列号首字节，同一批
+  // 芯片会算出同一个 id，Mac 端的配对记录就会互相覆盖。
+  uint64_t chip = ESP.getEfuseMac();
+  const uint8_t *mac = reinterpret_cast<const uint8_t *>(&chip);
+  snprintf(s_ringId, sizeof(s_ringId), "%02x%02x%02x%02x", mac[2], mac[3], mac[4], mac[5]);
 
   s_mdnsHostname = String("agentring-") + s_ringId;
   s_mdnsInstance = String(AP_SSID_PREFIX) + "-" + s_ringId;
