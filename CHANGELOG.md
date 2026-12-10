@@ -4,6 +4,17 @@ All notable changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- The menu-bar item is a native `NSStatusItem` again. SwiftUI's `MenuBarExtra`
+  padded its label on both sides, so the ring sat in a 48 pt slot next to 24 pt
+  system icons and menu-bar managers such as Thaw drew it as an oversized
+  placeholder. The ring and its session count are now one template image and the
+  item is sized to the artwork, so it matches the other icons and reads the same
+  everywhere.
+
 ## [0.10.0] - 2026-11-30
 
 ### Added

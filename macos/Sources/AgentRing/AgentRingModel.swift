@@ -285,6 +285,10 @@ struct SourceReport: Decodable, Equatable, Sendable {
 
 @MainActor
 final class AgentRingModel: ObservableObject {
+    /// One model shared by the settings window and the status item, so both
+    /// read the same polled state.
+    static let shared = AgentRingModel()
+
     @Published private(set) var agents: [Agent] = []
     @Published private(set) var connected = false
     /// Pixel count and ring/strip shape reported by the ring.

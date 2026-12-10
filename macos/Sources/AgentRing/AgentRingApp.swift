@@ -11,7 +11,7 @@ enum SettingsWindow {
 @main
 struct AgentRingApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var model = AgentRingModel()
+    @StateObject private var model = AgentRingModel.shared
     @AppStorage("appLanguage") private var appLanguage = AppLanguage.system.rawValue
 
     private var locale: Locale {
@@ -40,36 +40,29 @@ struct AgentRingApp: App {
                 SettingsCommand()
             }
         }
-
-        MenuBarExtra {
-            MenuContent()
-                .environmentObject(model)
-                .environment(\.locale, locale)
-        } label: {
-            HStack(spacing: 3) {
-                MenuBarGlyph()
-                if model.waitingCount > 0 {
-                    Image(systemName: "hand.raised.fill")
-                } else if model.errorCount > 0 {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                }
-                if model.activeCount > 0 {
-                    Text("\(model.activeCount)")
-                }
-            }
-        }
-        .menuBarExtraStyle(.menu)
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// The status item is created here, not by a SwiftUI scene: a plain
+    /// NSStatusItem keeps the ring the same size as every other menu-bar icon
+    /// (see StatusItemController).
+    private var statusItem: StatusItemController?
+
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Must be set before SwiftUI builds the scenes; otherwise a Window
         // scene in an LSUIElement app can end up background-only.
         NSApp.setActivationPolicy(.accessory)
     }
 
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        // Closing the settings window must not end the menu-bar app.
+        false
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        statusItem = StatusItemController(model: .shared)
+
         // The HTTP API and the TCP frame stream live in this process. Start
         // them before any view starts polling; no launchd job or Node process.
         Task {
@@ -89,9 +82,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // SwiftUI's Settings scene can come up on its own at launch. This app is
         // a menu-bar utility: no window until the user asks for one.
         if ProcessInfo.processInfo.environment["AGENTRING_OPEN_SETTINGS"] == "1" {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                NSApp.activate(ignoringOtherApps: true)
-                NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                self?.statusItem?.openSettingsWindow()
             }
         } else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
@@ -116,62 +108,5 @@ struct SettingsCommand: View {
             NSApp.activate(ignoringOtherApps: true)
         }
         .keyboardShortcut(",", modifiers: .command)
-    }
-}
-
-struct MenuContent: View {
-    @EnvironmentObject private var model: AgentRingModel
-    @Environment(\.openWindow) private var openWindow
-
-    var body: some View {
-        Button {
-            openWindow(id: "settings")
-            NSApp.activate(ignoringOtherApps: true)
-        } label: {
-            Label("设置…", systemImage: "gearshape")
-        }
-        .keyboardShortcut(",", modifiers: .command)
-
-        Divider()
-
-        if model.waitingCount > 0 {
-            Label(
-                LocalizedStringKey(L10n.waitingApprovals(model.waitingCount, long: true)),
-                systemImage: "hand.raised.fill"
-            )
-        }
-        if model.errorCount > 0 {
-            Label(
-                LocalizedStringKey(L10n.errors(model.errorCount, long: true)),
-                systemImage: "exclamationmark.triangle.fill"
-            )
-        }
-        if model.connected && !model.ringConnected {
-            Label("灯环未连接", systemImage: "bolt.slash.fill")
-        }
-
-        if model.agents.isEmpty {
-            Text("没有 agent 会话")
-        } else {
-            ForEach(Array(model.agents.prefix(5))) { agent in
-                Label(
-                    "\(agent.label) · \(Theme.stateLabel(agent.state))",
-                    systemImage: Theme.stateSymbol(agent.state)
-                )
-            }
-        }
-
-        Divider()
-
-        Button {
-            model.restartService()
-        } label: {
-            Label("重启服务", systemImage: "arrow.clockwise")
-        }
-
-        Divider()
-
-        Button("退出 AgentRing") { NSApp.terminate(nil) }
-            .keyboardShortcut("q", modifiers: .command)
     }
 }
