@@ -64,6 +64,10 @@ All notable changes are documented here. The format follows
 - The menu-bar app now writes its log to `~/Library/Logs/AgentRing.log`.
   launchd discarded stdout/stderr, so connect/disconnect events and their
   timestamps were impossible to inspect after a drop.
+- `StatusItemController.swift` is now listed in the Xcode project as well as the
+  Swift package. The native menu-bar rewrite added the file to SPM only, so the
+  App Store Xcode target failed to compile with `cannot find type
+  'StatusItemController' in scope`.
 
 ## [0.10.0] - 2026-11-30
 

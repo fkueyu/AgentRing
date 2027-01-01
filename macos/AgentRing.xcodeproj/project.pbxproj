@@ -27,6 +27,7 @@
 		9A4FF73D031B4931048D9561 /* Logo.png in Resources */ = {isa = PBXBuildFile; fileRef = DE68DF0A899F813569BD63CD /* Logo.png */; };
 		A5C8C0921B143958478177E0 /* FrameStreamServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DE3B93F6A92FD6C4BDE208B /* FrameStreamServer.swift */; };
 		A98DB49CC9E5DD8F251761C6 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56E2B389BC3103B25B400781 /* DesignSystem.swift */; };
+		A1B2C3D4E5F60718293A4B5C /* StatusItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5D /* StatusItemController.swift */; };
 		ABCADB3C6D03FE70E297842E /* PreviewTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EE5C968FD669D2A165B53AA /* PreviewTab.swift */; };
 		B0C76652BDFC80C6742B3929 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 6B4FA17D81D8AB9A7F971EB3 /* Localizable.strings */; };
 		B15CA94A0D6AA52A2A6AF35B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F02461BEE6F13AD50841FF25 /* PrivacyInfo.xcprivacy */; };
@@ -61,6 +62,7 @@
 		73DEF4AACFCECDE7A6E9DB70 /* AgentRingCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = AgentRingCore; path = AgentRingCore; sourceTree = SOURCE_ROOT; };
 		78D92355AFCC669B9E3DE4BC /* SettingsControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsControls.swift; sourceTree = "<group>"; };
 		927C7E179192F0EC6A8CF34B /* MenuBarIcon@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "MenuBarIcon@2x.png"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B5D /* StatusItemController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusItemController.swift; sourceTree = "<group>"; };
 		A8B232764CF2C7BF700236F6 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		B8E0C68845BED0CBA90AF22A /* LightingPanels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightingPanels.swift; sourceTree = "<group>"; };
 		D69A6E2F97E4C7E2C702393C /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
@@ -154,6 +156,7 @@
 				26DDD8A6FCFFA53A43A5DED1 /* RingManagementSheets.swift */,
 				78D92355AFCC669B9E3DE4BC /* SettingsControls.swift */,
 				112A55F0A027EED177FF3D79 /* SettingsView.swift */,
+				A1B2C3D4E5F60718293A4B5D /* StatusItemController.swift */,
 				EEF76E35C92BC3B61A5A0B54 /* SourcesTab.swift */,
 				5AE0D2A32D88F6BA05612EFA /* Theme.swift */,
 			);
@@ -270,6 +273,7 @@
 				25DE5FEB1626C1EDE49851A2 /* RingManagementSheets.swift in Sources */,
 				E433AFA9AC7DAA4F846B4117 /* SettingsControls.swift in Sources */,
 				D14CF85B804466283412EA5F /* SettingsView.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5C /* StatusItemController.swift in Sources */,
 				D59D53CB72F0CAB4798887FA /* SourcesTab.swift in Sources */,
 				93BD76617D30297E94763DB6 /* Theme.swift in Sources */,
 			);
