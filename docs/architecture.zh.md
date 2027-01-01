@@ -128,9 +128,10 @@ snapshot + config + `now` 进，72 字节 RGB 出。
 - DeepSeek Harness：`~/.dsh` 和 profile 插件目录。
 - Codex：`~/.codex/hooks.json` 含 AgentRing hook。
 - Claude Code：`~/.claude/settings.json` 含 AgentRing hook。
+- WorkBuddy：`~/.codebuddy/settings.json` 含 AgentRing hook。
 
 只读，不安装、不修改。`GET /sources` 仅 loopback，因为包含本地路径。hook 安装目前是
-仓库命令（`npm run install:codex` / `install:claude`）；App 内一键安装会在
+仓库命令（`npm run install:codex` / `install:claude` / `install:workbuddy`）；App 内一键安装会在
 App Store 沙盒版本里用 Swift 重做。
 
 ## DSH 插件

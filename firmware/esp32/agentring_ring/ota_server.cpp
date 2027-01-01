@@ -10,6 +10,7 @@
 //   GET  /geometry                          -> {"pixels":24,"shape":"ring"}
 //   POST /geometry?pixels=60&shape=strip    -> persist to NVS, reset the stream
 //   GET  /pair                              -> {"id","host","paired","fw"}
+//   GET  /state                             -> 灯环视角的连接/收帧诊断 JSON
 //   POST /identify                          -> flash the ring, {"ok":true}
 //   POST /unpair                            -> clear pairing, reboot in 1 s
 // The POST routes require X-AgentRing-Token (see docs/pairing.zh.md §9).
@@ -191,6 +192,12 @@ void otaPoll() {
     }
     if (requestLine.startsWith("GET /version")) {
       reply(200, AGENTRING_FW_VERSION);
+      resetRequest();
+      return;
+    }
+    if (requestLine.startsWith("GET /state")) {
+      String body = ringStatusJson();
+      reply(200, body.c_str(), "application/json");
       resetRequest();
       return;
     }

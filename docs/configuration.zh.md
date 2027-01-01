@@ -97,9 +97,11 @@
 | `dsh` | `~/.dsh` 存在 | `~/.dsh/profiles/<name>/package.json` 或 `node_modules/@local/agentring-dsh` 存在 |
 | `codex` | `~/.codex` 存在 | `~/.codex/hooks.json` 含 `agentring` |
 | `claude` | `~/.claude` 存在 | `~/.claude/settings.json` 含 `agentring` |
+| `workbuddy` | `~/.codebuddy` 存在 | `~/.codebuddy/settings.json` 含 `agentring` |
 
 `bridge.state` 为 `installed` 或 `missing`。内嵌探测返回 `installable: false`；
-hook 安装使用仓库命令（`npm run install:codex` / `npm run install:claude`），
+hook 安装使用仓库命令（`npm run install:codex` / `npm run install:claude` /
+`npm run install:workbuddy`），
 `POST /sources/<id>/install` 在当前构建返回 `501`。页面仍显示检测结果、来源开关
 和颜色。以后新增 agent 只需在 `macos/Sources/AgentRing/EmbeddedService.swift`
 加一个探测。

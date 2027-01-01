@@ -408,6 +408,9 @@ final class FrameStreamServer: @unchecked Sendable {
         if client.phase == .pairing, let ringID = client.hello?.ringID {
             finishPair(ringID: ringID, result: .failure(.disconnected), rejectClientID: nil)
         }
+        if client.phase == .ready, let ringID = client.hello?.ringID {
+            NSLog("AgentRing ring \(ringID) disconnected (\(client.remote))")
+        }
         updateClientCounts()
         client.connection.cancel()
     }
@@ -568,6 +571,13 @@ final class FrameStreamServer: @unchecked Sendable {
 
     private func acceptPaired(_ id: UUID, hello: StreamHello, record: RingRecord) {
         guard var client = clients[id], client.phase == .hello else { return }
+        // 灯环断线重连时，旧连接可能还躺在 keepalive 窗口里；同一枚灯环
+        // 只保留最新的一条，免得 UI 把死连接算成在线、帧继续写进旧 socket。
+        let stale = clients.filter { $0.key != id && $0.value.hello?.ringID == record.id }.map(\.key)
+        for old in stale {
+            NSLog("AgentRing ring \(record.id) reconnected; closing stale client")
+            remove(old)
+        }
         client.phase = .ready
         client.hello = hello
         client.pixels = hello.pixels
@@ -581,6 +591,7 @@ final class FrameStreamServer: @unchecked Sendable {
         )
         ringLastIP[record.id] = client.remote
         sendLine(StreamLine.ok, to: id)
+        NSLog("AgentRing ring \(record.id) connected from \(client.remote)")
         updateClientCounts()
         readForClose(id)
     }

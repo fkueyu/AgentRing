@@ -10,3 +10,4 @@ xcuserdata/
 firmware/esp32/agentring_ring/build/
 
 __pycache__/
+.workbuddy/

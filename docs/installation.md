@@ -137,6 +137,21 @@ and is idempotent. Claude Code may ask once to trust the new hooks.
 Claude Code reports start/running/waiting/done and failed turns through
 `StopFailure`, so the red error state works for Claude sessions too.
 
+### WorkBuddy
+
+```sh
+npm run install:workbuddy  # node scripts/install-workbuddy-hooks.mjs
+npm run uninstall:workbuddy
+```
+
+The installer copies the shared shim to `~/.agentring/hook.sh`, merges seven
+WorkBuddy hook events (`SessionStart`, `UserPromptSubmit`, `PreToolUse`,
+`PostToolUse`, `Notification`, `Stop`, `SessionEnd`) into
+`~/.codebuddy/settings.json`, backs up the file first and leaves other hooks
+alone. WorkBuddy uses Claude-compatible hook payloads, so its activity shows up
+as the orange `WorkBuddy` source on the ring and Sources page; it may ask once
+to trust the new hooks.
+
 ### Other agents
 
 Any tool that can run a local command can report events:

@@ -33,7 +33,7 @@
 #include "ota_server.h"
 
 
-static int s_reconnectFailures = 0;
+static uint32_t s_wifiDownSince = 0;  // 连续连不上 Wi-Fi 的起点；0 = 没在失败
 
 static Preferences s_prefs;
 static String s_ssid;
@@ -54,6 +54,20 @@ static uint32_t s_lastStaRetry = 0;
 static uint32_t s_appLostAt = 0;
 static uint32_t s_lastLinkDraw = 0;
 static bool s_linkOff = false;
+static bool s_graceDark = false;  // 配对宽限期内已把灯环熄掉，避免每帧重发
+
+// 主循环的灯效档位。只在档位切换时打一行日志，排查“灯环为什么是这个颜色”
+// 时可以直接对照串口（Wi-Fi 配网/配对白闪等阻塞动画不在其中）。
+enum LedMode : uint8_t { LED_BOOT, LED_FRAMES, LED_WAIT_PAIR, LED_GRACE, LED_CONNECTING, LED_LOST, LED_OFF };
+static uint8_t s_ledMode = LED_BOOT;
+
+static void noteLedMode(uint8_t mode) {
+  if (mode == s_ledMode) return;
+  s_ledMode = mode;
+  static const char *const names[] = {"boot", "frames", "wait-pair", "pair-grace",
+                                      "connecting", "lost-amber", "off"};
+  Serial.printf("led: %s\n", names[mode]);
+}
 
 // MARK: - Wi-Fi 配置（NVS）
 
@@ -127,7 +141,7 @@ static bool connectWifi(bool keepAp = false) {
   bool ok = WiFi.status() == WL_CONNECTED;
   Serial.printf("\nWi-Fi %s ip=%s\n", ok ? "ok" : "failed", WiFi.localIP().toString().c_str());
   if (ok) {
-    s_reconnectFailures = 0;
+    s_wifiDownSince = 0;
     if (!keepAp) showWifiConnected();
     ringEnsureMdns();
     otaBegin();
@@ -330,7 +344,7 @@ static void stopPortal() {
   s_portal = false;
   WiFi.mode(WIFI_STA);
   ringEnsureMdns();
-  s_reconnectFailures = 0;
+  s_wifiDownSince = 0;
   Serial.println("portal stopped");
 }
 
@@ -484,7 +498,8 @@ void loop() {
     // A saved network may come back after a router reboot. Retry it in the
     // background so the AP can close itself, but never while a phone is on the
     // portal page (softAPgetStationNum > 0), which would block the page.
-    if (s_ssid.length() && WiFi.softAPgetStationNum() == 0 && now - s_lastStaRetry >= 60000) {
+    if (s_ssid.length() && WiFi.softAPgetStationNum() == 0 &&
+        now - s_lastStaRetry >= AGENTRING_PORTAL_STA_RETRY_MS) {
       s_lastStaRetry = now;
       if (connectWifi(true)) {
         stopPortal();
@@ -503,8 +518,11 @@ void loop() {
     if (!s_ssid.length()) {
       startPortal();
     } else if (!connectWifi()) {
-      if (++s_reconnectFailures >= 3) {
-        s_reconnectFailures = 0;
+      if (s_wifiDownSince == 0) s_wifiDownSince = now;
+      // 路由器重启、漫游切换时断几十秒很常见；这时候切到配网热点只会让
+      // 恢复更慢。连续失败两分钟才认为这张网真的不可用。
+      if ((uint32_t)(now - s_wifiDownSince) >= AGENTRING_PORTAL_AFTER_MS) {
+        s_wifiDownSince = 0;
         showConfigMode(millis());
         startPortal();
       }
@@ -516,10 +534,17 @@ void loop() {
   if (otaBusy()) return;
 
   ringPoll(now);
+  // ringPoll 里的 pumpStream 会阻塞到下一帧的节奏（还有 mDNS 查询、配对握手）。
+  // 回来时 now 可能已经早于刚写入的 s_lastFrameAt，拿旧 now 做无符号相减会把
+  // “刚收到帧”算成巨大的年龄，误判断联并在帧上叠画橙色。灯效判断必须用
+  // ringPoll 返回后的时间。
+  now = millis();
   if (ringHasFreshFrame(now)) {
     s_appLostAt = 0;
+    s_graceDark = false;
     s_lastLinkDraw = 0;
     s_linkOff = false;
+    noteLedMode(LED_FRAMES);
     return;
   }
 
@@ -527,6 +552,7 @@ void loop() {
   if (!ringPaired()) {
     s_appLostAt = 0;
     s_linkOff = false;
+    noteLedMode(LED_WAIT_PAIR);
     if (now - s_lastLinkDraw >= FRAME_INTERVAL_MS) {
       s_lastLinkDraw = now;
       showPairingWait(now);
@@ -534,16 +560,40 @@ void loop() {
     return;
   }
 
+  // 配对成功后先安静几秒：白闪刚结束时灯环才刚开始重连，这时画断联
+  // 橙色动画会让人以为配对没成功（见 config.h AGENTRING_PAIR_GRACE_MS）。
+  uint32_t pairedAt = ringPairedAtMs();
+  if (pairedAt != 0 && (uint32_t)(now - pairedAt) < AGENTRING_PAIR_GRACE_MS) {
+    s_appLostAt = 0;
+    noteLedMode(LED_GRACE);
+    if (!s_graceDark) {
+      s_graceDark = true;
+      ledsOff();
+    }
+    return;
+  }
+  s_graceDark = false;
+
   if (s_appLostAt == 0) s_appLostAt = now;
   uint32_t lostFor = now - s_appLostAt;
   if (lostFor < APP_DISCONNECT_LED_MS) {
     if (now - s_lastLinkDraw >= FRAME_INTERVAL_MS) {
       s_lastLinkDraw = now;
-      showLinkLost(now);
+      if (ringHasStreamed()) {
+        // 已经建立过帧流：橙色彗星表示 App 断联。
+        noteLedMode(LED_LOST);
+        showLinkLost(now);
+      } else {
+        // 这次开机/Wi-Fi 重连后还没收到过一帧，只是在找 Mac（例如刚开机
+        // 还在等 mDNS）。不要让“断联”的橙色出现，沿用配网时的青色连点。
+        noteLedMode(LED_CONNECTING);
+        showWifiConnecting(now);
+      }
     }
   } else if (!s_linkOff) {
     // Stay dark after the 30 s warning, but keep trying to reconnect.
     s_linkOff = true;
+    noteLedMode(LED_OFF);
     ledsOff();
   }
 }

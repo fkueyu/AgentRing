@@ -1,6 +1,6 @@
 {
   "name": "agentring",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "private": true,
   "description": "Turn local AI agent activity into a 24-LED WS2812B status ring",
   "scripts": {
@@ -13,6 +13,8 @@
     "version:check": "node scripts/sync-version.mjs --check",
     "install:claude": "node scripts/install-claude-hooks.mjs",
     "uninstall:claude": "node scripts/install-claude-hooks.mjs --uninstall",
+    "install:workbuddy": "node scripts/install-workbuddy-hooks.mjs",
+    "uninstall:workbuddy": "node scripts/install-workbuddy-hooks.mjs --uninstall",
     "build:firmware": "node scripts/build-firmware.mjs"
   },
   "license": "MIT",

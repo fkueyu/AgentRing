@@ -122,6 +122,19 @@ npm run uninstall:claude
 
 Claude Code 通过 `StopFailure` 上报失败轮次，因此红色报错状态也适用于 Claude。
 
+### WorkBuddy
+
+```sh
+npm run install:workbuddy  # node scripts/install-workbuddy-hooks.mjs
+npm run uninstall:workbuddy
+```
+
+安装器把共享 shim 复制到 `~/.agentring/hook.sh`，把 7 个 WorkBuddy hook 事件
+（`SessionStart`、`UserPromptSubmit`、`PreToolUse`、`PostToolUse`、`Notification`、
+`Stop`、`SessionEnd`）合并到 `~/.codebuddy/settings.json`，修改前备份，保留其他 hooks。
+WorkBuddy 使用与 Claude Code 兼容的 hook 负载，因此活动会以橙色 `WorkBuddy` 来源显示在
+灯环与来源页；可能需要在首次运行时确认信任新 hooks。
+
 ### 其他 agent
 
 任何能运行本地命令的工具都可以上报：

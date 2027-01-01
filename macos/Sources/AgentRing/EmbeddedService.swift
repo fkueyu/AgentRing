@@ -839,6 +839,19 @@ private enum SourceProbe {
             )
         ))
 
+        let workbuddyPath = home.appendingPathComponent(".codebuddy", isDirectory: true)
+        entries.append(entry(
+            id: "workbuddy",
+            detected: manager.fileExists(atPath: workbuddyPath.path),
+            path: workbuddyPath.path,
+            bridge: bridge(
+                state: hasHook(path: workbuddyPath.appendingPathComponent("settings.json")) ? "installed" : "missing",
+                detail: hasHook(path: workbuddyPath.appendingPathComponent("settings.json"))
+                    ? "WorkBuddy hooks detected"
+                    : "No AgentRing hooks found"
+            )
+        ))
+
         return [
             "checkedAt": Date().timeIntervalSince1970 * 1_000,
             "entries": entries,

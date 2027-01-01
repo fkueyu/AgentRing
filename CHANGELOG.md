@@ -6,8 +6,29 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.10.2] - 2027-01-01
+
+### Added
+
+- WorkBuddy (CodeBuddy) is now a first-class source alongside Codex and Claude
+  Code. `npm run install:workbuddy` merges the shared AgentRing hook shim into
+  `~/.codebuddy/settings.json` (backing up first, preserving other hooks), and
+  `GET /sources` detects both the `~/.codebuddy` install and the bridge. Its
+  events use the existing Claude-compatible payload and appear as the orange
+  `WorkBuddy` source.
+
 ### Fixed
 
+- The ring no longer mistakes frames it is receiving for a lost app link. The main
+  loop checked frame freshness with a timestamp taken before `ringPoll()`, which
+  blocks until the next 30 fps frame is due (and also runs mDNS queries and
+  pairing handshakes). The unsigned age then wrapped around, so a freshly drawn
+  frame counted as stale and the amber “link lost” comet painted over it for
+  30 s — the ring looked amber right after pairing even though frames were
+  flowing. The loop now re-reads the clock after polling. Right after pairing it
+  stays dark for a 5 s grace period while it reconnects to the Mac it just paired
+  with, and a paired ring that has not received a frame since boot shows the
+  cyan connecting dots instead of the amber link-loss animation.
 - The menu-bar item is a native `NSStatusItem` again. SwiftUI's `MenuBarExtra`
   padded its label on both sides, so the ring sat in a 48 pt slot next to 24 pt
   system icons and menu-bar managers such as Thaw drew it as an oversized
@@ -24,6 +45,25 @@ All notable changes are documented here. The format follows
   name and paired date. Paired hellos whose secret the Mac does not know are
   answered with `revoke`, so a ring with an outdated pairing clears itself
   instead of retrying forever.
+- A ring that drops off Wi-Fi for a few seconds no longer waits out an mDNS
+  lookup and a flat 5 s retry before it draws again: after the first successful
+  connection it probes the Mac's cached address first and reconnects with the
+  paired hello, falling back to mDNS only when that address no longer answers.
+  Retries back off 1 s → 2 s → 4 s → 5 s instead of always waiting 5 s, and a
+  silent Wi-Fi stall is detected after 6 s instead of 10 s.
+- A short Wi-Fi outage no longer flips the ring into its pairing portal. The
+  firmware waits two minutes of continuous failure before opening the AP (was
+  45 s) and retries the saved network every 15 s while the portal is up (was
+  60 s), so a router reboot does not cost a minute of recovery.
+- The app closes a ring's previous connection when that ring reconnects. A stale
+  keepalive socket could keep the ring listed as connected and absorb frames
+  meant for the new connection.
+
+### Changed
+
+- The menu-bar app now writes its log to `~/Library/Logs/AgentRing.log`.
+  launchd discarded stdout/stderr, so connect/disconnect events and their
+  timestamps were impossible to inspect after a drop.
 
 ## [0.10.0] - 2026-11-30
 

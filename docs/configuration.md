@@ -118,10 +118,12 @@ installs or edits anything.
 | `dsh` | `~/.dsh` exists | the profile `package.json` lists an AgentRing bundle or `node_modules/@local/agentring-dsh` exists |
 | `codex` | `~/.codex` exists | `~/.codex/hooks.json` contains `agentring` |
 | `claude` | `~/.claude` exists | `~/.claude/settings.json` contains `agentring` |
+| `workbuddy` | `~/.codebuddy` exists | `~/.codebuddy/settings.json` contains `agentring` |
 
 `bridge.state` is `installed` or `missing`. The embedded probe reports
 `installable: false`; hook installation is a repo command
-(`npm run install:codex` / `npm run install:claude`), and
+(`npm run install:codex` / `npm run install:claude` /
+`npm run install:workbuddy`), and
 `POST /sources/<id>/install` returns `501` in this build. The page still shows
 the detected status, source toggles and colours. Adding an agent later means one
 probe in `macos/Sources/AgentRing/EmbeddedService.swift`.

@@ -130,7 +130,7 @@ AgentRing 是菜单栏工具，没有 Dock 图标。菜单栏项目显示：
 
 每行显示工具版本、安装路径、运行中的 profile 和当前会话数。缺少接入时有两个操作：
 
-- **仓库命令接入** — 执行 AgentRing 自带的 Codex 或 Claude Code 安装器。它把 hook 合并
+- **仓库命令接入** — 执行 AgentRing 自带的 Codex、Claude Code 或 WorkBuddy 安装器。它把 hook 合并
   进工具配置，保留其他 hook，写入带时间戳的备份，并且可重复执行。只有 AgentRing
   白名单里的脚本能这样执行；DSH 的包管理器命令只支持复制。
 - **复制命令** — 同样的安装器，以终端命令形式给出，方便手动执行或 service 无法执行

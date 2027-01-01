@@ -194,13 +194,21 @@ void showWifiConnected() {
   }
 }
 
-// App link lost: slow amber breathing, used for 30 s and then turned off.
+// App link lost: one soft amber comet laps the ring every 3 s, used for 30 s
+// and then turned off. The old version filled the whole ring with breathing
+// amber, which read like an alarm and was easy to confuse with "waiting".
 void showLinkLost(uint32_t now) {
   static uint8_t rgb[LED_MAX_COUNT * 3];
   uint16_t count = geometryCount();
-  float phase = (now % 2500) / 2500.0f;
-  float level = 0.035f + 0.16f * (0.5f + 0.5f * sinf(phase * 2.0f * PI));
+  if (count == 0) return;
+  const uint32_t lapMs = 3000;
+  float head = (float)((now % lapMs) / (float)lapMs) * (float)count;
+  float tail = (float)count / 5.0f;
   for (uint16_t i = 0; i < count; i++) {
+    float delta = head - (float)i;
+    while (delta < 0) delta += (float)count;
+    float level = 0.035f;
+    if (delta <= tail) level += 0.36f * (1.0f - delta / tail);
     rgb[i * 3 + 0] = (uint8_t)(255 * level);
     rgb[i * 3 + 1] = (uint8_t)(170 * level);
     rgb[i * 3 + 2] = (uint8_t)(40 * level);

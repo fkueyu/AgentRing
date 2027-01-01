@@ -25,7 +25,7 @@
 // guard against accidental requests, not a substitute for a trusted network.
 #define AGENTRING_OTA_PORT 8080
 #define AGENTRING_OTA_TOKEN "agentring-ota-2026"
-#define AGENTRING_FW_VERSION "0.10.1"
+#define AGENTRING_FW_VERSION "0.10.2"
 
 // ---- 配对（docs/pairing.zh.md §4.4/§4.5）----
 // 未配对时每 5 s 扫一次同子网候选 Mac，最多敲 8 个。
@@ -39,8 +39,13 @@
 #define AGENTRING_PAIR_WAIT_TIMEOUT_MS 200000
 // 已配对但拿不到 Mac TXT 时，probe 回退最多 10 s 一次。
 #define AGENTRING_PROBE_INTERVAL_MS 10000
-// 已配对找不到 pair_host 时的重试间隔（§7：每 5 s 重试）。
+// 已配对找不到 pair_host 时的最大重试间隔（§7）；首次重试 1 s，逐步退避到这里。
 #define AGENTRING_DISCOVER_RETRY_MS 5000
+// Wi-Fi 连续失败多久才认为这张网不可用、切到配网热点。路由器重启/漫游
+// 通常几十秒就回来，过早切 portal 会把恢复拖到一分钟以上。
+#define AGENTRING_PORTAL_AFTER_MS 120000u
+// 已经在配网热点里时，后台重试已保存网络的间隔（有人连着热点时不重试）。
+#define AGENTRING_PORTAL_STA_RETRY_MS 15000u
 
 // ---- 断电重置（§8）----
 // 10 s 内连续上电 3 次 → 清配对；正常 OTA 重启发生在开机 10 s 之后，不计数。
@@ -63,7 +68,12 @@
 // ---- 行为 ----
 #define FRAME_INTERVAL_MS 33   // ~30 fps（圆环扫动更顺滑）
 #define STREAM_READ_TIMEOUT_MS 2000
-#define OFFLINE_AFTER_FAILURES 5
-// Link-loss indication: amber breathing for 30 s, then all LEDs off.
+// 连续失败 3 × 2 s 就重连。灯环 1.5 s 收不到帧就开始呼吸琥珀，等满 10 s（5 次）
+// 才断开的话，一次 Wi-Fi 静默抖动会被看成十几秒断联；重连本身只要几百毫秒。
+#define OFFLINE_AFTER_FAILURES 3
+// Link-loss indication: an amber comet for 30 s, then all LEDs off.
 #define APP_LINK_FRESH_MS 1500
 #define APP_DISCONNECT_LED_MS 30000
+// 配对成功后先安静这么久再允许画断联动画：白闪结束时固件才刚掉头去重连，
+// 这一段本来就不该被当成“App 掉线”，否则配对刚成功就闪橙色。
+#define AGENTRING_PAIR_GRACE_MS 5000

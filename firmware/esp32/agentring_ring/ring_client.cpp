@@ -49,6 +49,7 @@ static bool s_pairsLoaded = false;
 static IPAddress s_targetIp;
 static uint16_t s_targetPort = AGENTRING_STREAM_PORT;
 
+static uint32_t s_pairedAtMs = 0;       // 最近一次配对成功的时间（millis）
 static uint32_t s_nextActionAt = 0;     // 下一次发现/扫描/敲门的时间
 static uint32_t s_pairDeadline = 0;     // PAIR_WAIT 总超时（200 s）
 static uint32_t s_lastProbeAt = 0;      // 上次 probe 回退；0 = 还没试过
@@ -56,10 +57,12 @@ static bool s_lastQueryHadTxt = false;  // 上次 queryService 里有没有非�
 static String s_pairLine;               // PAIR_WAIT 的半行缓冲
 
 static int s_failures = 0;
+static int s_discoverFailures = 0;  // 连续找不到/连不上 Mac 的次数，只用于退避
 static int s_fetchErrors = 0;
 static int s_connectErrors = 0;
 static uint32_t s_lastShownAt = 0;
 static uint32_t s_lastFrameAt = 0;
+static int s_connects = 0;  // 进入流模式的次数，诊断重连频率用
 
 // 未配对扫描时缓存的候选 Mac；每个 ringPoll 只敲一个，避免一次卡太久。
 static IPAddress s_candidates[AGENTRING_PAIR_MAX_CANDIDATES];
@@ -70,6 +73,14 @@ static int s_candidateIndex = 0;
 // millis() 回绕安全的“到点”判断：now 在 at 之后（含相等）为真。
 static bool due(uint32_t now, uint32_t at) {
   return (int32_t)(now - at) >= 0;
+}
+
+// 断线后的重试节奏：1 s → 2 s → 4 s → 5 s 封顶。之前一律等 5 s，一次
+// 十几秒的 Wi-Fi 抖动也要多等两轮才连回来；而持续失败时又不该刷屏。
+static uint32_t retryDelay() {
+  if (s_discoverFailures <= 0) return 1000;
+  if (s_discoverFailures >= 3) return AGENTRING_DISCOVER_RETRY_MS;
+  return 1000u << s_discoverFailures;
 }
 
 // MARK: - 配对状态（NVS）
@@ -314,6 +325,13 @@ static void handlePairLine(const String &line) {
   }
 
   savePairing(host, secret);
+  // 配对连接就是灯环发起的到 Mac 的连接：把对端地址记下来，白闪结束后
+  // 直接走“缓存地址重连”，不必再等一轮 mDNS 查询（§4.4）。
+  IPAddress peer = s_stream.remoteIP();
+  if (validAddress(peer, AGENTRING_STREAM_PORT)) {
+    s_targetIp = peer;
+    s_targetPort = AGENTRING_STREAM_PORT;
+  }
   s_stream.print("AGENTRING paired\n");
   s_stream.flush();
   delay(100);  // 让确认行（Mac 等 8 s）先落到对端再断开
@@ -324,11 +342,14 @@ static void handlePairLine(const String &line) {
   s_phase = PHASE_DISCOVER;
   s_nextActionAt = 0;
   s_failures = 0;
+  s_discoverFailures = 0;
   s_fetchErrors = 0;
   s_lastShownAt = 0;
+  s_lastFrameAt = 0;  // 新配对先算“还没建立过帧流”，重连期间不画断联橙色
   s_pairLine = "";
   refreshMdns();  // TXT st=paired
   showPairingDone();
+  s_pairedAtMs = millis();
 }
 
 // 前向声明：pollPaired 在帧流函数之前。
@@ -394,6 +415,8 @@ static bool probeForOwner() {
       s_targetIp = a;
       s_targetPort = port;
       s_phase = PHASE_STREAM;
+      s_connects++;
+      s_discoverFailures = 0;
       s_failures = 0;
       s_fetchErrors = 0;
       return true;
@@ -402,6 +425,38 @@ static bool probeForOwner() {
     return false;
   }
   return false;
+}
+
+// 上次连上的 Mac 优先：先 probe（不带 secret）确认对方还是 owner，再按
+// paired 重连。办公室/商用的 AP 常把组播过滤掉，丢线后 mDNS 要很久才回
+// 应；这条快路径能把恢复压到百毫秒级。Mac 换 IP 时 probe 失败，回退 mDNS。
+static bool tryCachedTarget() {
+  if (s_targetIp[0] == 0) return false;
+  uint16_t port = s_targetPort ? s_targetPort : AGENTRING_STREAM_PORT;
+  if (!validAddress(s_targetIp, port)) return false;
+
+  IPAddress ip = s_targetIp;
+  if (!connectTo(ip, port, AGENTRING_PAIR_CONNECT_TIMEOUT_MS)) return false;
+  sendHello(HELLO_PROBE);
+  String reply = readLine(AGENTRING_HELLO_REPLY_TIMEOUT_MS);
+  s_stream.stop();
+  if (replyVerb(reply) != "ok") return false;
+
+  if (!connectTo(ip, port, AGENTRING_PAIR_CONNECT_TIMEOUT_MS)) return false;
+  sendHello(HELLO_PAIRED);
+  reply = readLine(AGENTRING_HELLO_REPLY_TIMEOUT_MS);
+  if (replyVerb(reply) != "ok") {
+    s_stream.stop();
+    return false;
+  }
+  s_targetIp = ip;
+  s_targetPort = port;
+  s_phase = PHASE_STREAM;
+  s_connects++;
+  s_discoverFailures = 0;
+  s_fetchErrors = 0;
+  Serial.printf("stream: paired (cached) %s:%u\n", ip.toString().c_str(), (unsigned)port);
+  return true;
 }
 
 static void pollPaired(uint32_t now) {
@@ -422,9 +477,12 @@ static void pollPaired(uint32_t now) {
   }
   if (!due(now, s_nextActionAt)) return;
 
+  if (tryCachedTarget()) return;
+
   if (findPairedTarget()) {
     if (!connectTo(s_targetIp, s_targetPort, AGENTRING_PAIR_CONNECT_TIMEOUT_MS)) {
-      s_nextActionAt = now + AGENTRING_DISCOVER_RETRY_MS;
+      s_discoverFailures++;
+      s_nextActionAt = now + retryDelay();
       return;
     }
     sendHello(HELLO_PAIRED);
@@ -432,6 +490,8 @@ static void pollPaired(uint32_t now) {
     String verb = replyVerb(reply);
     if (verb == "ok") {
       s_phase = PHASE_STREAM;
+      s_connects++;
+      s_discoverFailures = 0;
       s_failures = 0;
       s_fetchErrors = 0;
       Serial.printf("stream: paired %s:%u (%u x %s)\n", s_targetIp.toString().c_str(),
@@ -445,7 +505,8 @@ static void pollPaired(uint32_t now) {
       ringPairClear();
       return;
     }
-    s_nextActionAt = now + AGENTRING_DISCOVER_RETRY_MS;
+    s_discoverFailures++;
+    s_nextActionAt = now + retryDelay();
     return;
   }
 
@@ -454,9 +515,13 @@ static void pollPaired(uint32_t now) {
       s_lastProbeAt == 0 || (uint32_t)(now - s_lastProbeAt) >= AGENTRING_PROBE_INTERVAL_MS;
   if (!s_lastQueryHadTxt && probeDue) {
     s_lastProbeAt = now;
-    if (probeForOwner()) return;
+    if (probeForOwner()) {
+      s_discoverFailures = 0;
+      return;
+    }
   }
-  s_nextActionAt = now + AGENTRING_DISCOVER_RETRY_MS;
+  s_discoverFailures++;
+  s_nextActionAt = now + retryDelay();
 }
 
 // MARK: - 未配对流程
@@ -659,6 +724,7 @@ static void pumpStream(uint32_t now) {
     s_failures = 0;
     s_stream.stop();
     s_phase = PHASE_DISCOVER;
+    s_discoverFailures = 0;
     s_nextActionAt = now + 1000;
     Serial.println("stream: lost, re-discovering");
   }
@@ -676,9 +742,14 @@ bool ringHasFreshFrame(uint32_t now) {
   return s_lastFrameAt != 0 && now - s_lastFrameAt <= APP_LINK_FRESH_MS;
 }
 
+bool ringHasStreamed() {
+  return s_lastFrameAt != 0;
+}
+
 void ringReset() {
   s_stream.stop();
   s_failures = 0;
+  s_discoverFailures = 0;
   s_fetchErrors = 0;
   s_connectErrors = 0;
   s_lastShownAt = 0;
@@ -706,8 +777,9 @@ void ringEnsureMdns() {
 
 void ringPoll(uint32_t now) {
   ensureMdns();
-  // mDNS 没起来时按 IP 调试也不受影响（AGENTRING_HOST）。
-  if (!s_mdns && strlen(AGENTRING_HOST) == 0) return;
+  // mDNS 没起来时按 IP 调试也不受影响（AGENTRING_HOST）；有缓存地址时
+  // 已配对重连也不依赖 mDNS。
+  if (!s_mdns && strlen(AGENTRING_HOST) == 0 && s_targetIp[0] == 0) return;
   if (s_pairHost.length()) {
     pollPaired(now);
   } else {
@@ -723,6 +795,10 @@ const char *ringPairHost() {
   return s_pairHost.c_str();
 }
 
+uint32_t ringPairedAtMs() {
+  return s_pairedAtMs;
+}
+
 void ringPairClear() {
   clearPairing();
   s_stream.stop();
@@ -733,6 +809,39 @@ void ringPairClear() {
   s_pairLine = "";
   s_pairDeadline = 0;
   s_failures = 0;
+  s_pairedAtMs = 0;
   refreshMdns();  // TXT st=unpaired
   Serial.println("pair: cleared, back to unpaired");
+}
+
+// 诊断用：灯环视角的连接状态。App 侧 /health 只能看到 Mac 认为的连接，
+// 看不到灯环到底有没有在收帧；这个接口把 `lastFrameAgeMs` 暴露出来。
+String ringStatusJson() {
+  uint32_t now = millis();
+  uint32_t age = s_lastFrameAt == 0 ? 0 : now - s_lastFrameAt;
+  const char *phase = "discover";
+  if (s_phase == PHASE_SCAN) phase = "scan";
+  else if (s_phase == PHASE_STREAM) phase = "stream";
+  else if (s_phase == PHASE_PAIR_WAIT) phase = "pair-wait";
+  String out = "{\"fw\":\"" AGENTRING_FW_VERSION "\"";
+  out += ",\"paired\":";
+  out += ringPaired() ? "true" : "false";
+  out += ",\"phase\":\"";
+  out += phase;
+  out += "\",\"connected\":";
+  out += (s_phase == PHASE_STREAM && s_stream.connected()) ? "true" : "false";
+  out += ",\"lastFrameAgeMs\":";
+  out += String(age);
+  out += ",\"connects\":";
+  out += String(s_connects);
+  out += ",\"rssi\":";
+  out += String(WiFi.RSSI());
+  out += ",\"ip\":\"";
+  out += WiFi.localIP().toString();
+  out += "\",\"uptimeMs\":";
+  out += String(now);
+  out += ",\"host\":\"";
+  out += s_pairHost;
+  out += "\"}";
+  return out;
 }

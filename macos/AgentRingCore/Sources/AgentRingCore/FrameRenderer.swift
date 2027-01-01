@@ -342,15 +342,18 @@ public enum FrameRenderer {
                 seed: UInt32(truncatingIfNeeded: hashString(agent.key))
             )
         case .waiting:
+            // "Needs your attention" should read as a calm pulse, not an
+            // alarm: a gentle amber glow at roughly half brightness.
             return effect(
                 config.motion.effects.waiting,
                 base: base,
                 j: j,
                 size: span,
                 t: localT,
-                speed: speed,
+                speed: speed * 0.6,
                 topology: topology,
-                accent: stateColor("waiting", config: config) ?? RGB(255, 170, 40)
+                accent: stateColor("waiting", config: config) ?? RGB(255, 170, 40),
+                peak: 0.45
             )
         case .error:
             return effect(
@@ -461,7 +464,8 @@ public enum FrameRenderer {
         topology: LedTopology = .ring,
         accent: RGB? = nil,
         since: Double = 0,
-        seed: UInt32 = 0
+        seed: UInt32 = 0,
+        peak: Double = 1
     ) -> Light {
         let color = accent ?? base
         let span = Swift.max(1, size)
@@ -470,7 +474,7 @@ public enum FrameRenderer {
             return Light(color: color, level: 0.6)
         case "pulse":
             let wave = 0.5 + 0.5 * sin(t * 2 * .pi * 0.6)
-            return Light(color: color, level: 0.04 + 0.9 * pow(wave, 1.2))
+            return Light(color: color, level: 0.04 + 0.9 * peak * pow(wave, 1.2))
         case "blink":
             return Light(
                 color: color,
@@ -478,7 +482,7 @@ public enum FrameRenderer {
             )
         case "breathe":
             let wave = 0.5 + 0.5 * sin(t * 2 * .pi * 1.1)
-            return Light(color: color, level: 0.03 + 0.92 * pow(wave, 1.3))
+            return Light(color: color, level: 0.03 + 0.92 * peak * pow(wave, 1.3))
         case "flash":
             if since > 8 { return Light(color: color, level: 0) }
             if since < 1.5 {

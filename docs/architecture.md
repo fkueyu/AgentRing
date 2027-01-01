@@ -160,10 +160,12 @@ matrix) are in [Ring pairing protocol](pairing.md); tradeoffs in
 - DeepSeek Harness: `~/.dsh` and a profile plugin directory.
 - Codex: `~/.codex/hooks.json` contains an AgentRing hook.
 - Claude Code: `~/.claude/settings.json` contains an AgentRing hook.
+- WorkBuddy: `~/.codebuddy/settings.json` contains an AgentRing hook.
 
 It reads files only; it never installs or edits anything. `GET /sources` is
 loopback-only because the payload contains local paths. Hook installation is a
-repo command (`npm run install:codex` / `install:claude`) while the in-app
+repo command (`npm run install:codex` / `install:claude` / `install:workbuddy`)
+while the in-app
 installer is being ported to Swift for the sandboxed App Store build.
 
 ## DSH plugin

@@ -16,7 +16,7 @@ struct SourcesTab: View {
     @State private var installErrors: [String: String] = [:]
 
     /// Fallback before the first report, and while the service is offline.
-    private let knownIDs = ["dsh", "codex", "claude"]
+    private let knownIDs = ["dsh", "codex", "claude", "workbuddy"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

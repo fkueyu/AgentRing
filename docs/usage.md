@@ -141,8 +141,9 @@ One row per supported agent, with an installation and connection status:
 | Unknown | The service is offline, so detection could not run |
 
 Each row shows the install path and the current session count. This build
-detects bridges but does not run installers from the app; install Codex/Claude
-hooks with `npm run install:codex` / `npm run install:claude` and the DSH plugin
+detects bridges but does not run installers from the app; install Codex/Claude/WorkBuddy
+hooks with `npm run install:codex` / `npm run install:claude` /
+`npm run install:workbuddy` and the DSH plugin
 with `dsh plugin`. The switch controls whether that source appears on the ring.
 
 The switch controls whether that source appears on the ring at all. The colour

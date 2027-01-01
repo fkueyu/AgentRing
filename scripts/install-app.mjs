@@ -12,6 +12,8 @@ import { execFileSync } from 'node:child_process'
 const LABEL = 'ink.ainx.AgentRing'
 const APP = process.env.AGENTRING_APP || '/Applications/AgentRing.app'
 const PLIST = path.join(os.homedir(), 'Library', 'LaunchAgents', `${LABEL}.plist`)
+// launchd 丢弃 stdout/stderr，NSLog 就彻底看不见了；落盘一份方便排查断联。
+const LOG = path.join(os.homedir(), 'Library', 'Logs', 'AgentRing.log')
 const uid = process.getuid()
 const domain = `gui/${uid}`
 
@@ -55,6 +57,7 @@ if (!fs.existsSync(path.join(APP, 'Contents', 'MacOS', 'AgentRing'))) {
 }
 
 fs.mkdirSync(path.dirname(PLIST), { recursive: true })
+fs.mkdirSync(path.dirname(LOG), { recursive: true })
 
 const plist = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -71,6 +74,8 @@ const plist = `<?xml version="1.0" encoding="UTF-8"?>
     <key>SuccessfulExit</key><false/>
   </dict>
   <key>ProcessType</key><string>Interactive</string>
+  <key>StandardOutPath</key><string>${LOG}</string>
+  <key>StandardErrorPath</key><string>${LOG}</string>
 </dict>
 </plist>
 `
