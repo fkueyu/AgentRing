@@ -58,8 +58,9 @@ network.
    sandbox; the app only detects them and links to the guide.
 5. **Tune the light**: **Lighting** controls brightness, palette, effects and
    standby; **Preview** shows exactly the frame the hardware receives.
-6. **Update firmware**: **General → Ring → OTA update**. It writes the inactive
-   partition and keeps Wi-Fi and geometry settings.
+6. **Update firmware**: **General → Ring → Firmware update**, then **Check for
+   updates** followed by **Update firmware** (with download and flash progress).
+   It writes the inactive partition and keeps Wi-Fi and geometry settings.
 
 Full steps: [Installation](docs/installation.md) · [Usage](docs/usage.md) · [Pairing](docs/pairing.md).
 
