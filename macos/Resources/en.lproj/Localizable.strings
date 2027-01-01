@@ -411,3 +411,8 @@
 "灯环不在线" = "The ring is offline.";
 "服务未响应" = "The local service is not responding.";
 "操作失败" = "Something went wrong.";
+"固件更新" = "Firmware update";
+"检查更新" = "Check for updates";
+"更新固件" = "Update firmware";
+"检查并更新固件…" = "Check & update firmware…";
+"正在检查官网固件…" = "Checking official firmware…";

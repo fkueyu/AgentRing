@@ -282,6 +282,47 @@ enum L10n {
         isEnglish ? "Ring version unavailable" : "无法读取灯环版本"
     }
 
+    static func firmwareCheckFailed(_ reason: String) -> String {
+        isEnglish ? "Update check failed: \(reason)" : "检查更新失败：\(reason)"
+    }
+
+    static func firmwareProgress(_ phase: FirmwareUpdater.Phase, progress: Double) -> String {
+        let pct = Int((progress * 100).rounded())
+        switch phase {
+        case .downloading:
+            return isEnglish ? "Downloading firmware \(pct)%" : "下载固件 \(pct)%"
+        case .verifying:
+            return isEnglish ? "Verifying SHA-256…" : "校验 SHA-256…"
+        case .flashing:
+            return isEnglish ? "Flashing ring \(pct)%" : "写入灯环 \(pct)%"
+        case .rebooting:
+            return isEnglish ? "Waiting for ring to reboot…" : "等待灯环重启…"
+        default:
+            return ""
+        }
+    }
+
+    static func firmwareUpdated(_ version: String) -> String {
+        isEnglish ? "Updated to \(version)" : "已更新至 \(version)"
+    }
+
+    static func firmwareConfirmMessage(from: String?, to: String) -> String {
+        if let from {
+            return isEnglish
+                ? "Update the ring from \(from) to \(to) over Wi-Fi (inactive app partition, reboot). Wi-Fi/NVS are preserved. Do not cut power."
+                : "通过 Wi-Fi 将灯环从 \(from) 更新到 \(to)，写入备用 app 分区并重启；保留 Wi-Fi/NVS。更新期间不要断电。"
+        }
+        return isEnglish
+            ? "Update ring firmware to \(to) over Wi-Fi (inactive app partition, reboot). Wi-Fi/NVS are preserved. Do not cut power."
+            : "通过 Wi-Fi 将灯环固件更新到 \(to)，写入备用 app 分区并重启；保留 Wi-Fi/NVS。更新期间不要断电。"
+    }
+
+    static func firmwareVersionMismatch(got: String, expected: String) -> String {
+        isEnglish
+            ? "Ring rebooted on \(got), expected \(expected)"
+            : "灯环已重启至 \(got)，但期望 \(expected)"
+    }
+
     // MARK: Display geometry
 
     static func topologyName(_ topology: LedTopology) -> String {

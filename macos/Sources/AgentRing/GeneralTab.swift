@@ -15,7 +15,9 @@ struct GeneralTab: View {
     @State private var showingGeometryEditor = false
     @State private var showingControllerSetup = false
     @State private var confirmingOTA = false
-    @State private var otaTargetIP = ""
+    /// Nil means the firmware card follows the currently connected ring; a
+    /// ring's menu can pin it to another paired ring before checking updates.
+    @State private var firmwareTargetIP: String?
     @State private var showingPairing = false
     @State private var renamingRing: RingStatus?
     @State private var geometryRing: RingStatus?
@@ -42,27 +44,41 @@ struct GeneralTab: View {
         model.ringConnected ? Theme.green : Theme.amber
     }
 
+    private var otaTargetIP: String {
+        firmwareTargetIP ?? model.ringIP
+    }
+
     private var firmwareVersions: String {
-        let ring = firmware.ringVersion ?? "—"
+        let ring = firmware.checkedRingIP == otaTargetIP ? (firmware.ringVersion ?? "—") : "—"
         let site = firmware.manifest?.version ?? "—"
         return L10n.text("灯环") + " " + ring + " · " + L10n.text("官网") + " " + site
     }
 
     private var canCheckFirmware: Bool {
-        !firmware.busy && model.ringConnected && !model.ringIP.isEmpty
+        !firmware.busy && !otaTargetIP.isEmpty
     }
 
     private var canOTA: Bool {
-        canCheckFirmware && firmware.manifest != nil && firmware.updateState.canOffer
+        guard canCheckFirmware,
+              firmware.manifest != nil,
+              firmware.checkedRingIP == otaTargetIP,
+              case .updateAvailable = firmware.updateState else { return false }
+        return true
     }
 
     /// One line under the firmware row: what the site manifest means relative to
-    /// the ring, or the last failure. Hidden while a transfer is running.
+    /// the ring, or the last failure / success. Hidden while a transfer is running.
     private var firmwareStatus: (text: String, color: Color)? {
         if case .failed(let message) = firmware.phase, !message.isEmpty {
             return (message, Theme.red)
         }
-        guard model.ringConnected, !firmware.busy else { return nil }
+        if case .done = firmware.phase {
+            return (
+                L10n.firmwareUpdated(firmware.ringVersion ?? firmware.manifest?.version ?? ""),
+                Theme.green
+            )
+        }
+        guard !firmware.busy else { return nil }
         guard firmware.manifest != nil else {
             return (L10n.text("尚未检查官网固件"), Color.secondary)
         }
@@ -76,19 +92,17 @@ struct GeneralTab: View {
             )
         case .upToDate(let ring):
             return (L10n.firmwareUpToDate(ring), Theme.green)
-        case .updateAvailable(let ring, let latest):
-            return (L10n.firmwareUpdateAvailable(from: ring, to: latest), Color.secondary)
+        case .updateAvailable(_, let latest):
+            return (L10n.firmwareUpdateAvailable(from: firmware.ringVersion ?? "", to: latest), Theme.green)
         case .websiteOlder(let ring, let latest):
             return (L10n.firmwareWebsiteOlder(ring: ring, site: latest), Theme.amber)
         }
     }
 
     private func checkFirmware() {
+        let ip = otaTargetIP
         Task {
-            await firmware.checkManifest()
-            if model.ringConnected, !model.ringIP.isEmpty {
-                await firmware.refreshRingVersion(ringIP: model.ringIP)
-            }
+            await firmware.checkForUpdates(ringIP: ip)
         }
     }
 
@@ -136,7 +150,7 @@ struct GeneralTab: View {
                 Spacer(minLength: 8)
             }
 
-            firmwareProgressRow
+            firmwareSection
 
             if let message = ringMessage {
                 Text(message)
@@ -179,32 +193,7 @@ struct GeneralTab: View {
         Divider()
 
         SettingRow("固件", caption: firmwareVersions) {
-            HStack(spacing: 8) {
-                if firmware.busy {
-                    ProgressView().controlSize(.small)
-                }
-                Button("OTA 更新") {
-                    otaTargetIP = model.ringIP
-                    confirmingOTA = true
-                }
-                .disabled(!canOTA)
-                .help(otaFootnote)
-                Button {
-                    checkFirmware()
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .buttonStyle(.borderless)
-                .disabled(!canCheckFirmware)
-                .help("检查官网固件")
-            }
-        }
-
-        if let status = firmwareStatus {
-            Text(status.text)
-                .font(.caption)
-                .foregroundStyle(status.color)
-                .fixedSize(horizontal: false, vertical: true)
+            EmptyView()
         }
     }
 
@@ -239,12 +228,12 @@ struct GeneralTab: View {
                 Button("修改灯珠…") { geometryRing = ring }
                     .disabled(ring.ip == nil)
                 Divider()
-                Button("更新固件…") {
+                Button("检查并更新固件…") {
                     guard let ip = ring.ip else { return }
-                    otaTargetIP = ip
-                    confirmingOTA = true
+                    firmwareTargetIP = ip
+                    checkFirmware()
                 }
-                .disabled(ring.ip == nil)
+                .disabled(ring.ip == nil || firmware.busy)
                 Divider()
                 Button("忘记此灯环…", role: .destructive) { forgettingRing = ring }
             } label: {
@@ -274,27 +263,77 @@ struct GeneralTab: View {
         }
     }
 
+    /// Explicit check + update controls, version comparison and a real
+    /// byte-level progress bar for the Wi-Fi OTA transfer.
+    private var firmwareSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Divider()
+                .padding(.top, 4)
+
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(L10n.text("固件更新"))
+                    .font(.callout.weight(.medium))
+                Spacer(minLength: 8)
+                Text(firmwareVersions)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+
+            if let status = firmwareStatus {
+                Text(status.text)
+                    .font(.caption)
+                    .foregroundStyle(status.color)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 8) {
+                Button(L10n.text("检查更新")) { checkFirmware() }
+                    .disabled(!canCheckFirmware)
+                Button(L10n.text("更新固件")) { confirmingOTA = true }
+                    .disabled(!canOTA)
+                    .help(otaFootnote)
+                Spacer(minLength: 0)
+            }
+
+            firmwareProgressRow
+
+            Text(otaFootnote)
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     @ViewBuilder
     private var firmwareProgressRow: some View {
-        if firmware.phase == .flashing {
-            HStack(spacing: 10) {
-                if firmware.indeterminate {
-                    ProgressView().controlSize(.small)
-                    Text("正在通过 Wi-Fi 写入…")
+        switch firmware.phase {
+        case .checking:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(L10n.text("正在检查官网固件…"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        case .downloading, .verifying, .flashing, .rebooting:
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text(L10n.firmwareProgress(firmware.phase, progress: firmware.overallProgress))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                } else {
-                    ProgressView(value: firmware.progress)
-                        .frame(width: 130)
-                    Text("\(Int(firmware.progress * 100))%")
+                    Spacer(minLength: 0)
+                    Text("\(Int((firmware.overallProgress * 100).rounded()))%")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
-                Spacer(minLength: 0)
+                if firmware.indeterminate {
+                    ProgressView().controlSize(.small)
+                } else {
+                    ProgressView(value: firmware.overallProgress)
+                }
             }
-        } else if firmware.phase == .downloading {
-            ProgressView()
-                .controlSize(.small)
+            .padding(.vertical, 2)
+        default:
+            EmptyView()
         }
     }
 
@@ -385,20 +424,20 @@ struct GeneralTab: View {
                 .padding(.bottom, 16)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .alert("更新灯环固件？", isPresented: $confirmingOTA) {
-            Button("开始更新") {
+        .alert(L10n.text("更新灯环固件？"), isPresented: $confirmingOTA) {
+            Button(L10n.text("开始更新")) {
                 Task { await firmware.flashOTA(ringIP: otaTargetIP) }
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("通过 Wi-Fi 写入备用 app 分区并重启；保留 Wi-Fi/NVS。更新期间不要断电。")
+            Text(L10n.firmwareConfirmMessage(
+                from: firmware.ringVersion,
+                to: firmware.manifest?.version ?? ""
+            ))
         }
-        .task {
-            await firmware.refresh()
-        }
-        .task(id: model.ringIP) {
-            guard model.ringConnected, !model.ringIP.isEmpty else { return }
-            await firmware.refreshRingVersion(ringIP: model.ringIP)
+        .task(id: otaTargetIP) {
+            guard !otaTargetIP.isEmpty else { return }
+            await firmware.checkForUpdates(ringIP: otaTargetIP)
         }
         .sheet(isPresented: $showingGeometryEditor) {
             GeometryEditorView(ringIP: model.ringIP, initial: model.geometry) { saved in

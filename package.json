@@ -1,6 +1,6 @@
 {
   "name": "agentring",
-  "version": "0.10.4",
+  "version": "0.10.5",
   "private": true,
   "description": "Turn local AI agent activity into a 24-LED WS2812B status ring",
   "scripts": {

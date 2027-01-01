@@ -6,6 +6,25 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.10.5] - 2027-01-01
+
+### Added
+
+- The macOS app now has an explicit firmware update section with separate
+  **Check for updates** and **Update firmware** actions. It shows the ring and
+  site versions, the update status, and only enables flashing after a check has
+  found a newer version for that ring. Per-ring menus can target a specific ring
+  before checking.
+- Wi-Fi OTA now reports real byte-level progress across download, SHA-256
+  verification, flashing and reboot, and verifies that the ring's `GET /version`
+  matches the published version before reporting success. OTA rejections and
+  dropped connections are reported as errors instead of being swallowed.
+
+### Changed
+
+- Version bump so rings running 0.10.4 are offered the rebuilt image over
+  Wi-Fi OTA. Firmware behavior is unchanged from 0.10.4.
+
 ## [0.10.4] - 2027-01-01
 
 ### Fixed
