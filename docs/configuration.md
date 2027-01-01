@@ -118,7 +118,7 @@ installs or edits anything.
 | `dsh` | `~/.dsh` exists | the profile `package.json` lists an AgentRing bundle or `node_modules/@local/agentring-dsh` exists |
 | `codex` | `~/.codex` exists | `~/.codex/hooks.json` contains `agentring` |
 | `claude` | `~/.claude` exists | `~/.claude/settings.json` contains `agentring` |
-| `workbuddy` | `~/.codebuddy` exists | `~/.codebuddy/settings.json` contains `agentring` |
+| `workbuddy` | `~/.codebuddy` exists | `~/.codebuddy/settings.json` contains `agentring`; the installer also writes the desktop app's `~/.workbuddy/settings.json` |
 
 `bridge.state` is `installed` or `missing`. The embedded probe reports
 `installable: false`; hook installation is a repo command

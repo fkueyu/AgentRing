@@ -131,7 +131,8 @@ npm run uninstall:workbuddy
 
 安装器把共享 shim 复制到 `~/.agentring/hook.sh`，把 7 个 WorkBuddy hook 事件
 （`SessionStart`、`UserPromptSubmit`、`PreToolUse`、`PostToolUse`、`Notification`、
-`Stop`、`SessionEnd`）合并到 `~/.codebuddy/settings.json`，修改前备份，保留其他 hooks。
+`Stop`、`SessionEnd`）合并到 `~/.workbuddy/settings.json`（WorkBuddy 桌面端）和
+`~/.codebuddy/settings.json`（CodeBuddy IDE），修改前备份，保留其他 hooks。
 WorkBuddy 使用与 Claude Code 兼容的 hook 负载，因此活动会以橙色 `WorkBuddy` 来源显示在
 灯环与来源页；可能需要在首次运行时确认信任新 hooks。
 

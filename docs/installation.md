@@ -147,7 +147,8 @@ npm run uninstall:workbuddy
 The installer copies the shared shim to `~/.agentring/hook.sh`, merges seven
 WorkBuddy hook events (`SessionStart`, `UserPromptSubmit`, `PreToolUse`,
 `PostToolUse`, `Notification`, `Stop`, `SessionEnd`) into
-`~/.codebuddy/settings.json`, backs up the file first and leaves other hooks
+`~/.workbuddy/settings.json` (WorkBuddy desktop) and `~/.codebuddy/settings.json`
+(CodeBuddy IDE), backs up the files first and leaves other hooks
 alone. WorkBuddy uses Claude-compatible hook payloads, so its activity shows up
 as the orange `WorkBuddy` source on the ring and Sources page; it may ask once
 to trust the new hooks.

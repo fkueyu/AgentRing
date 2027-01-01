@@ -6,6 +6,13 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The WorkBuddy hook installer now writes both `~/.workbuddy/settings.json`
+  (used by the WorkBuddy desktop app) and `~/.codebuddy/settings.json` (CodeBuddy
+  IDE). Previously it only wrote the latter, so hooks never fired in the desktop
+  app. Uninstall now targets only the `--source workbuddy` entries.
+
 ## [0.10.3] - 2027-01-01
 
 ### Changed

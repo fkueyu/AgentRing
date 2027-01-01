@@ -97,7 +97,7 @@
 | `dsh` | `~/.dsh` 存在 | `~/.dsh/profiles/<name>/package.json` 或 `node_modules/@local/agentring-dsh` 存在 |
 | `codex` | `~/.codex` 存在 | `~/.codex/hooks.json` 含 `agentring` |
 | `claude` | `~/.claude` 存在 | `~/.claude/settings.json` 含 `agentring` |
-| `workbuddy` | `~/.codebuddy` 存在 | `~/.codebuddy/settings.json` 含 `agentring` |
+| `workbuddy` | `~/.codebuddy` 存在 | `~/.codebuddy/settings.json` 含 `agentring`；安装器同时写入桌面端的 `~/.workbuddy/settings.json` |
 
 `bridge.state` 为 `installed` 或 `missing`。内嵌探测返回 `installable: false`；
 hook 安装使用仓库命令（`npm run install:codex` / `npm run install:claude` /
