@@ -6,12 +6,19 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.10.4] - 2027-01-01
+
 ### Fixed
 
 - The WorkBuddy hook installer now writes both `~/.workbuddy/settings.json`
   (used by the WorkBuddy desktop app) and `~/.codebuddy/settings.json` (CodeBuddy
   IDE). Previously it only wrote the latter, so hooks never fired in the desktop
   app. Uninstall now targets only the `--source workbuddy` entries.
+
+### Changed
+
+- Version bump so rings running 0.10.3 are offered the rebuilt image over
+  Wi-Fi OTA. Firmware behavior is unchanged from 0.10.3.
 
 ## [0.10.3] - 2027-01-01
 
