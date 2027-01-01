@@ -25,7 +25,7 @@
 // guard against accidental requests, not a substitute for a trusted network.
 #define AGENTRING_OTA_PORT 8080
 #define AGENTRING_OTA_TOKEN "agentring-ota-2026"
-#define AGENTRING_FW_VERSION "0.10.2"
+#define AGENTRING_FW_VERSION "0.10.3"
 
 // ---- 配对（docs/pairing.zh.md §4.4/§4.5）----
 // 未配对时每 5 s 扫一次同子网候选 Mac，最多敲 8 个。

@@ -6,6 +6,16 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.10.3] - 2027-01-01
+
+### Changed
+
+- Version bump so rings already running the 0.10.2 stability firmware are
+  offered the rebuilt image over Wi-Fi OTA. Two different images were published
+  as 0.10.2 — the earlier one predates the reconnection and link-loss fixes —
+  and the app only offers OTA when the site version is strictly newer than the
+  ring's version. Firmware behavior is unchanged from the final 0.10.2 image.
+
 ## [0.10.2] - 2027-01-01
 
 ### Added
