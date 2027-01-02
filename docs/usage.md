@@ -8,14 +8,17 @@ This guide covers the app and the ring from day to day. For installation see
 
 ## Menu bar
 
-AgentRing is a menu-bar utility with no Dock icon. The item shows:
+AgentRing is a menu-bar utility with no Dock icon. The item is a native
+`NSStatusItem` whose template image combines the ring glyph with:
 
 - the number of sessions that are not idle;
 - a raised-hand icon when a session is waiting for approval;
 - a warning triangle when a session is in error.
 
-Its menu opens the settings window (`⌘,`), lists up to five sessions with their
-state, and quits AgentRing.
+The tooltip lists the active, waiting and error counts. Its menu has **Settings…**
+(`⌘,`); notice rows for waiting sessions, error sessions and a disconnected ring
+(shown only when they apply); up to five sessions labelled `name · state` (or
+**No agent sessions**); **Restart service**; and **Quit AgentRing** (`⌘Q`).
 
 ## The settings window
 
@@ -26,7 +29,7 @@ Four pages, switchable with `⌘1`–`⌘4`:
 | Preview | `⌘1` | What the ring is showing right now, plus the session list |
 | Lighting | `⌘2` | Brightness, standby, layout and per-state appearance |
 | Sources | `⌘3` | Which agents are installed, connected and shown |
-| General | `⌘4` | Service/ring diagnostics, maintenance and versions |
+| General | `⌘4` | Ring list, firmware updates, preferences and versions |
 
 The sidebar footer always shows whether the service is connected and whether the
 physical ring is receiving frames.
@@ -41,7 +44,9 @@ ESP32 receives. Below it you get:
 - the session count and active count;
 - attention chips when sessions are waiting or in error;
 - a legend of the six states and their current effects;
-- the live session list, where each row shows label, source, state and tool.
+- the live session list, where each row shows the source colour, label and
+  source, the running tool name (or the working directory when no tool is
+  active) and the state badge.
 
 Right-click a session to remove a stale record. The footer shows the silence
 timeout that returns a quiet session to idle. Sessions are ordered by urgency:
@@ -131,56 +136,70 @@ cannot disagree. The card then says “Effect preview · synced to ring”.
 
 ![Sources page](images/settings-sources.png)
 
-One row per supported agent, with an installation and connection status:
+One row per supported agent, with an installation and connection status. The
+service's source probe currently reports `installed` or `missing`, so the rows
+you see are:
 
 | Status | Meaning |
 |---|---|
-| Wired | The tool and its AgentRing bridge are present |
-| Not wired | The tool is installed but its hook/plugin is missing |
+| Wired | The tool was detected and its AgentRing bridge is present |
+| Not wired | The tool was detected but its hook/plugin is missing |
 | Not installed | The tool was not detected on this Mac |
-| Unknown | The service is offline, so detection could not run |
+| Check failed | The probe could not read the tool's configuration |
+| Status unknown | The service is offline, so detection could not run |
 
-Each row shows the install path and the current session count. This build
-detects bridges but does not run installers from the app; install Codex/Claude/WorkBuddy
-hooks with `npm run install:codex` / `npm run install:claude` /
-`npm run install:workbuddy` and the DSH plugin
-with `dsh plugin`. The switch controls whether that source appears on the ring.
+The row shows the detected install path (or "not installed"), the bridge detail
+and the number of sessions reported by that source. This build detects bridges
+but does not run installers from the app; install Codex/Claude/WorkBuddy hooks
+with `npm run install:codex` / `npm run install:claude` /
+`npm run install:workbuddy` and the DSH plugin with `dsh plugin`.
 
 The switch controls whether that source appears on the ring at all. The colour
 well sets the tool colour: it drives arcs under the Source colours accent and is the
 fallback for a state without a dedicated colour (such as idle). When the accent
 is not Source colours it does not drive running arcs; the page subtitle says so.
 
-**Other sources** lists the tools that are configured but not auto-detected. They can
-still be wired through `/ingest` (see [Other agents](installation.md#other-agents));
+**Other sources** lists the tools that are not auto-detected. They can still be
+wired through `/ingest` (see [Other agents](installation.md#other-agents));
 they take effect on the ring as soon as events arrive.
 
 ### General
 
-- **Connection**: service address, ring IP, fps and restart service.
-- **Language**: switch the interface between 中文 and English, or follow the system.
-  Applies immediately and only affects the app; the service and the frame
-  protocol are unchanged.
-- **Maintenance**: enable **Demo mode** to replace the live sessions with three
-  synthetic agents (for demos and App Store review), and clear all session records
-  (useful after an agent is killed without sending its end event).
-- **Ring firmware**: check the official manifest, pick the ESP32 USB-Serial/JTAG port, download the app image (SHA-256 verified) and flash it at `0x10000`. Wi-Fi/NVS are preserved. Do not unplug USB while flashing; a blank board needs the full recovery image.
-- **About**: app version, service version, hardware summary, menu-bar behaviour.
+The page header shows **Service running / Service not running**. Two cards
+follow, then a footer:
+
+- **Ring**: one row per paired ring with its name, pixel count, shape, IP and
+  online state (see [Rings](#rings-multiple-rings-and-pairing)); **Pair a ring…**;
+  **Set up a controller…**; and the **Firmware update** section with the ring and
+  site versions, **Check for updates** and **Update firmware**. When no ring has
+  been paired yet, the card falls back to **Connection**, **LEDs** and
+  **Firmware** rows. Updates run over Wi-Fi OTA: the image is downloaded,
+  SHA-256 verified and written to the inactive app slot, then the ring reboots.
+  Wi-Fi credentials and NVS survive. Do not cut power or the network while
+  updating.
+- **Preferences**: interface language (Follow system / 中文 / English), **Demo
+  mode** (replaces live sessions with three synthetic agents for demos and App
+  Store review) and **Clear all session records** (useful after an agent is
+  killed without sending its end event).
+- **Footer**: `AgentRing <version> · Service <version>`, the **Restart service**
+  link and a link to the online support page.
 
 ### Rings (multiple rings and pairing)
 
 - **Ring card**: **General → Ring** lists paired rings (name, pixel count, shape, IP
   and online state). The row menu offers **Identify** (blinks five times),
-  **Rename…**, **Edit LEDs…**, **Update firmware…** and **Forget this ring…**.
+  **Rename…**, **Edit LEDs…**, **Check & update firmware…** (pins that ring as the
+  firmware target and checks the official manifest) and **Forget this ring…**.
 - **Pairing**: click **Pair a ring…** to open a two-minute window; an unpaired ring
   breathes blue and appears as a candidate. Pick it and click **Pair**; the ring
   blinks white three times, and only this Mac can drive it afterwards.
 - **Offline reset**: if the ring is bound to another Mac or cannot be found, unplug
   and replug it three times within ten seconds. It clears its pairing and returns
   to blue breathing, waiting to be paired again.
-- **Old firmware**: v1 rings still receive frames and are labelled “Legacy ring”.
-  Update the firmware first, then pair; until paired, no Mac claims them
-  automatically.
+- **Old firmware**: rings on firmware older than 0.10.0 send no pairing hello;
+  they still receive frames and the service reports them as a legacy entry named
+  **Legacy ring** with an **Old firmware** tag (no id, no IP). Update the firmware
+  first, then pair; until paired, no Mac claims them automatically.
 - **Teams / one Wi-Fi**: each Mac pairs with its own ring; several Macs and rings on
   one LAN do not cross-talk, and OTA and geometry only touch the selected ring.
 - **Prerequisites**: the Mac and the ring must share a broadcast domain, allow mDNS
@@ -221,6 +240,7 @@ Since AgentRing 0.3, there is one palette model:
 
 Selecting a palette only changes that one field. It never rewrites colours,
 speeds or other settings. The service still owns rendering, so the app preview,
+the physical ring and the ASCII tool always show the same frame.
 
 ## Sessions and the menu bar
 
@@ -229,7 +249,8 @@ reported by the agent integrations and expire automatically:
 
 - finished sessions linger briefly so Codex does not flicker between turns;
 - idle sessions disappear after 45 minutes without an event;
-- **General → Clear all session records** removes stale records immediately.
+- **General → Preferences → Clear all session records** removes stale records
+  immediately.
 
 Use the context menu in Preview to remove a single record. Nothing is deleted from
 the agent itself.
@@ -250,9 +271,9 @@ source list can be restored with the **Restore default lighting…** link at the
 the Lighting page; it covers display, layout, motion, colours and sources, not the
 agent hooks.
 
-This build reads v3 config directly; v1/v2 migration is still on the App Store
-work list. Back up an old `config.json` before upgrading if you have custom
-colours.
+This build reads v3 config directly. There is no v1/v2 migration: missing
+fields fall back to defaults and unknown keys are dropped on the next write, so
+back up an old `config.json` before upgrading if you have custom colours.
 
 ## Frequently asked
 

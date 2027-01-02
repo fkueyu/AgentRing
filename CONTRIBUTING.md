@@ -10,12 +10,14 @@ the app, core and firmware stay easy to review and test.
 
 | Path | What it is |
 |---|---|
-| `macos/AgentRingCore/` | Swift 6 state machine, config, frame renderer and tests |
+| `macos/AgentRingCore/` | Swift 6 state machine, config, frame renderer, pairing helpers and tests |
 | `macos/Sources/AgentRing/` | SwiftUI app + embedded HTTP/TCP service |
+| `macos/AppStore/` | App Store screenshots and metadata |
 | `packages/dsh-plugin/` | DeepSeek Harness Host plugin |
 | `firmware/esp32/agentring_ring/` | ESP32-C3 Arduino sketch |
-| `scripts/` | Hook shim and optional Codex/Claude hook installers |
-| `docs/` | Installation, usage, architecture, configuration, hardware, development and decisions |
+| `hardware/` | Photos and the printable V5 enclosure |
+| `scripts/` | Hook shim, Codex/Claude/WorkBuddy hook installers, version/build/install scripts and the pairing e2e test |
+| `docs/` | Installation, usage, pairing, architecture, configuration, hardware, development and decisions |
 | `tools/` | Small local utilities (ASCII ring preview, PNG renderer) |
 
 ## Requirements
@@ -24,7 +26,8 @@ the app, core and firmware stay easy to review and test.
 - Xcode 27 / Swift 6 and the Xcode command line tools.
 - Python 3 + Pillow (`python3 -m pip install pillow`) for the app icon pipeline.
 - Arduino IDE 2.x with **esp32 by Espressif 3.x** for firmware work.
-- Node.js 22+ only for the DSH plugin tests and optional hook installers; the
+- Node.js 22+ only for the developer scripts (DSH plugin tests, hook installers,
+  `install:app`, `version:*`, `build:firmware`, `tools/ring-ascii.mjs`); the
   AgentRing runtime has no Node dependency.
 - DeepSeek Harness CLI (`dsh`) only when developing the DSH plugin.
 
@@ -38,8 +41,9 @@ npm test                        # DSH plugin
 ./macos/build.sh                # build dist/AgentRing.app
 ```
 
-The app starts the embedded service on launch; there is no separate daemon or
-launchd job to install.
+The app starts the embedded service on launch; there is no separate daemon to
+install. `npm run install:app` is an optional LaunchAgent for the
+direct-download build and is not needed for normal development.
 
 ## Code style
 
@@ -58,11 +62,12 @@ launchd job to install.
 ## Tests
 
 - Core: `swift test --package-path macos/AgentRingCore` (state machine, config,
-  renderer). Add a regression test for every state/config/render fix.
-- Plugin: `npm test`.
+  renderer, geometry, pairing core). Add a regression test for every
+  state/config/render fix.
+- Plugin: `npm test`; version consistency: `npm run version:check`.
 - App: `swift build -c release --package-path macos`, `./macos/build.sh` and a
   manual pass through **Preview / Lighting / Sources / General**.
-- Firmware: `arduino-cli compile --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=huge_app" firmware/esp32/agentring_ring`
+- Firmware: `arduino-cli compile --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs" firmware/esp32/agentring_ring`
   and, when hardware is available, a flash + serial check. CI uses ESP32 core
   3.3.12.
 - Service smoke test: launch the app, then
@@ -84,11 +89,13 @@ curl -s http://127.0.0.1:7801/state
 
 ## Hook installer changes
 
-Codex and Claude Code share `scripts/agentring-hook.sh`; the installers copy it
-to `~/.agentring/hook.sh` and merge only their own hook entries. Test with
+Codex, Claude Code and WorkBuddy share `scripts/agentring-hook.sh`; the
+installers copy it to `~/.agentring/hook.sh` and merge only their own hook
+entries (`~/.codex/hooks.json`, `~/.claude/settings.json`,
+`~/.workbuddy/settings.json` + `~/.codebuddy/settings.json`). Test with
 `--dry-run` first, then confirm the tool's next session appears on the ring.
 The embedded service does **not** run installers from the app; do not add a
-filesystem write path for `~/.codex` or `~/.claude` to the sandboxed service.
+filesystem write path for those tool configs to the sandboxed service.
 
 ## App and core changes
 
@@ -96,8 +103,9 @@ filesystem write path for `~/.codex` or `~/.claude` to the sandboxed service.
   transport, UI and persistence.
 - When adding a config field, update `RingConfig` defaults/ranges, the Swift
   tests, `/capabilities` if needed, and both `docs/configuration` files.
-- When adding an effect or palette, update `FrameRenderer`, the Swift tests and
-  the app fallback catalogue.
+- When adding an effect or palette, update `RingConfig` (allowed sets and
+  defaults), `FrameRenderer`, the Swift tests and `Capabilities.fallback` in
+  `AgentRingModel.swift` (the catalogue `/capabilities` serves).
 - Run `swift test` and the Xcode unsigned build before opening a PR:
 
 ```sh

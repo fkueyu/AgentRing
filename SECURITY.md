@@ -40,6 +40,15 @@ AgentRing is a local-first tool, not an internet service.
 - The firmware provisioning AP is open by default and only exists while the
   device has no working Wi-Fi configuration. Set `AP_PASSWORD` in
   `firmware/esp32/agentring_ring/config.h` if you want a protected setup AP.
+- The LAN protocol is not encrypted. Ring pairing only prevents mis-pairing and
+  cross-talk, not an active attacker on the same network. Ring HTTP calls
+  (OTA, geometry, identify, unpair) use one shared `X-AgentRing-Token` constant
+  compiled into the firmware and the app; it is not a secret from anyone who can
+  read this repository.
+- Pairing secrets are stored in plaintext in `rings.json` (user-only file
+  permissions) under `~/.agentring/` or
+  `~/Library/Application Support/AgentRing/`. Anyone who can read that file or
+  copy it to another Mac can impersonate this Mac to its rings.
 - Wi-Fi credentials are stored in the ESP32 NVS in plaintext, as is normal for
   Arduino/ESP-IDF provisioning. Anyone with physical access to the board can
   read or replace them.

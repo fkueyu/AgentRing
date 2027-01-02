@@ -49,30 +49,34 @@ firmware/esp32/agentring_ring/
 
 Wi-Fi is configured at runtime, not compiled in:
 
-- On boot, credentials are loaded from NVS. If none exist, or the saved network
-  cannot be reached, the device starts a SoftAP named `AgentRing-<ring_id>`
-  (8 lowercase hex characters) and a captive portal at `http://192.168.4.1/`.
+- On boot, credentials are loaded from NVS (with `WIFI_SSID` / `WIFI_PASS` in
+  `config.h` as a compile-time fallback). With no credentials at all the device
+  immediately starts a SoftAP named `AgentRing-<ring_id>` (8 lowercase hex
+  characters, channel 6) and a captive portal at `http://192.168.4.1/`. With
+  saved credentials it keeps retrying the network for 120 s
+  (`AGENTRING_PORTAL_AFTER_MS`) before falling back to the portal.
 - The portal scans 2.4 GHz networks, lets you pick by number or type a hidden
   SSID, asks for the LED shape and pixel count (default 24 / ring), then saves
   both and closes the AP.
 - Serial fallback at 115200 baud:
 
 ```text
-wifi            serial provisioning
+wifi / wifi set serial provisioning
 wifi portal     start the SoftAP again
-wifi status     show SSID / IP / RSSI / MAC
+wifi status     show SSID / IP / RSSI / MAC (and the portal URL while it runs)
 wifi clear      erase saved Wi-Fi
-pair            show pairing state
+pair            show pairing state (alias: pair status)
 pair clear      clear pairing and restart
 geometry        show pixel count and shape
 geometry 60 strip   set 1–300 pixels, ring or strip (persisted in NVS)
-info            LED pin/count/shape, frame interval, Wi-Fi state, portal URL
+info            firmware, ring id, pairing, LED pin/count/shape, frame interval, Wi-Fi state
 reboot
+help            list the serial commands
 ```
 
-`config.h` still supports `WIFI_SSID` / `WIFI_PASS` as a compile-time fallback.
-Leave them empty for the normal flow. `AP_PASSWORD` empty means an open setup
-AP; set it if you want a password.
+`config.h` still supports `WIFI_SSID` / `WIFI_PASS` as a compile-time fallback
+(an empty or placeholder value is ignored). `AP_PASSWORD` empty means an open
+setup AP; set it if you want a password.
 
 ## Build and flash
 
@@ -93,7 +97,8 @@ FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs"
 - **min_spiffs** gives two 1.92 MB app slots for Wi-Fi OTA; the image uses about 55%.
 - The board auto-resets into the ROM bootloader; if upload stalls at
   “Connecting…”, hold BOOT and tap RST.
-- `Serial` is 115200. The boot banner prints `LED: GPIO10 x24, frame 33ms`.
+- `Serial` is 115200. The boot banner prints `AgentRing ring firmware`, `fw: 0.10.5
+  ring id: …`, `LED: GPIO10 x24 (ring), frame 33ms` and the command list.
 
 ## Troubleshooting
 
@@ -102,8 +107,8 @@ FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs"
 | Ring stays dark | 5 V supply, common ground, DIN on GPIO10, 330 Ω, `info` over serial |
 | Ring shows blue breathing instead of agent colours | Blue breathing means unpaired: open **Pair a ring…** in the app. If it is paired but still breathes blue, `curl http://<mac>:7801/health` — `streamClients` should be 1 and `streamFrames` should grow ~30/s; allow TCP 7802 through the firewall |
 | No candidates in the pairing window | Mac and ring on the same 2.4 GHz subnet, mDNS multicast allowed, AP client isolation off; diagnose with `dns-sd -B _agentring._tcp local.` and `ping <ring-ip>`; update the app and firmware if the ring is old |
-| Still unpaired after a firmware update / still listed as legacy | v1 firmware sends no v2 hello; OTA to 0.10.0 from the app, then reopen the pairing window |
-| Ring not found after moving the Mac | mDNS chooses a same-subnet IPv4; if the Mac moved networks, give it a static IP via `AGENTRING_HOST` |
+| Still unpaired after a firmware update / still listed as legacy | firmware older than 0.10.0 sends no v2 hello; OTA to 0.10.0 or later (currently 0.10.5) from the app, then reopen the pairing window |
+| Ring not found after moving the Mac | mDNS chooses a same-subnet IPv4; if the Mac moved networks or multicast is filtered, set `AGENTRING_HOST` in `config.h` and rebuild the firmware |
 | Portal does not pop up | Connect to `AgentRing-<ring_id>`, open `http://192.168.4.1/` manually |
 | Upload can’t find the board | Replug USB; use a data cable; check `/dev/cu.usbmodem*` |
 | Colours look swapped | Verify the RGB → GRB conversion; the code uses GRB for WS2812B |

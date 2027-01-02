@@ -34,6 +34,12 @@ AgentRing 是本地优先的工具，不是互联网服务。
   鉴权和 TLS 的 VPN/反向代理后面。
 - 固件配网 AP 默认开放，且只在设备没有可用 Wi-Fi 配置时存在。想要加密的配网 AP，可在
   `firmware/esp32/agentring_ring/config.h` 里设置 `AP_PASSWORD`。
+- 局域网协议不加密。灯环配对只防误配和串台，不防同一网络里的主动攻击。灯环 HTTP 接口
+  （OTA、几何、识别、解绑）共用一个编译进固件和 App 的 `X-AgentRing-Token` 常量，能读到
+  本仓库的人都能知道它。
+- 配对 secret 以明文存放在 `~/.agentring/` 或 `~/Library/Application Support/AgentRing/`
+  的 `rings.json` 里（依赖用户文件权限）。能读到该文件或把它拷到另一台 Mac 的人，可以
+  冒充这台 Mac 连接它的灯环。
 - Wi-Fi 凭据以明文存放在 ESP32 NVS 中，这是 Arduino/ESP-IDF 配网的常规做法。能物理接触
   开发板的人可以读取或替换它们。
 - DSH 插件只向 `127.0.0.1` 发送生命周期元数据（来源、会话 id、cwd、工具名和状态），

@@ -8,8 +8,10 @@
 - Xcode command line tools (`swift`, `swiftc`, `iconutil`, `sips`).
 - Python 3 + Pillow for `macos/make-icon.py`.
 - Arduino IDE 2.x + esp32 core 3.x for firmware work.
-- Node.js 22+ only for the DSH plugin tests and the optional Codex / Claude hook
-  installers. The AgentRing runtime has no Node dependency.
+- Node.js 22+ only for the developer scripts: the DSH plugin tests, the Codex /
+  Claude / WorkBuddy hook installers, `install:app`, `version:sync` /
+  `version:check`, `build:firmware` and `tools/ring-ascii.mjs`. The AgentRing
+  runtime has no Node dependency.
 - DeepSeek Harness CLI for plugin development (`dsh`).
 
 ## Setup
@@ -39,14 +41,16 @@ English layout.
 
 ```sh
 npm test                                        # DSH plugin
-swift test --package-path macos/AgentRingCore   # 42 tests
+swift test --package-path macos/AgentRingCore   # 60 tests
 ```
 
 The Swift suite covers the per-session state machine (done hold, stale fallback,
 session-end grace, out-of-order guards, persistence), the v3 config
-defaults/ranges/fallbacks, and the 72-byte frame renderer (layout, semantic and
-source colours, standby, power budget, night mode). Add a regression test before
-fixing a bug in `AgentRingCore`.
+defaults/ranges/fallbacks, the frame renderer (layout, semantic and source
+colours, standby, power budget, night mode), device geometry, the demo
+director, the firmware manifest/version helpers and the pairing core
+(line parser, hello parser, pairing store, secret/rekey/revoke). Add a
+regression test before fixing a bug in `AgentRingCore`.
 
 Build the app:
 
@@ -69,21 +73,44 @@ and ad-hoc signs `dist/AgentRing.app`.
 - `FrameRenderer.swift` — pure renderer: layout, accent palettes, effects,
   gamma, power budget, standby and night mode.
 - `RingModels.swift` — events, snapshots, wire/persistence types, hook mapper.
+- `RingTypes.swift` — shared geometry/enums used by models and the renderer.
+- `DeviceGeometry.swift` — pixel count + ring/strip validation and defaults.
+- `PairingLine.swift`, `PairingStore.swift`, `StreamHello.swift` — pairing
+  line format, `rings.json`/`identity.json` persistence and hello parsing.
+- `FirmwareManifest.swift`, `FirmwareVersion.swift` — OTA manifest model and
+  version comparison.
+- `DemoDirector.swift` — the three synthetic sessions behind Demo mode.
 
 The embedded service and app live in `macos/Sources/AgentRing/`:
 
 - `EmbeddedService.swift` — HTTP 7801, TCP 7802, preview, persistence, sources.
 - `HTTPServer.swift` — loopback HTTP/1.1 server.
-- `FrameStreamServer.swift` — TCP frame stream and Bonjour advertisement.
-- `AgentRingApp.swift` — menu bar scene, settings window, app delegate.
-- `AgentRingModel.swift` — `/state` (1.5 s), `/health` (3 s), config debounce.
-- `RingLayerView.swift` — 24 CALayers driven by `/frame` at 30 fps.
+- `FrameStreamServer.swift` — TCP frame stream, hello/pairing state machine and
+  Bonjour advertisement.
+- `FirmwareUpdater.swift` — manifest fetch, SHA-256 verification and Wi-Fi OTA.
+- `AgentRingApp.swift` — settings `Window`, app delegate
+  (`StatusItemController.swift` owns the `NSStatusItem` and its menu).
+- `AgentRingModel.swift` — `/state` (1.5 s), `/health` (3 s, 1.5 s while
+  pairing), `/sources` (10 s), config debounce.
+- `RingLayerView.swift` — one CALayer per LED driven by `/frame` at 30 fps.
 - `SettingsView.swift`, `PreviewTab.swift`, `LightingTab.swift`,
-  `SourcesTab.swift`, `GeneralTab.swift` — the four-page interface.
+  `LightingPanels.swift`, `SourcesTab.swift`, `GeneralTab.swift` — the
+  four-page interface plus its panels.
+- `RingManagementSheets.swift`, `GeometryEditor.swift`,
+  `ControllerSetupView.swift` — pairing, rename, geometry and setup sheets.
+- `DesignSystem.swift`, `SettingsControls.swift`, `Theme.swift`,
+  `MenuBarIcon.swift`, `Localization.swift` — shared UI pieces, state styling,
+  menu-bar image composition and runtime strings.
 
-For screenshots, launch with `AGENTRING_TAB=preview` (or `lights`, `sources`,
-`options`), `AGENTRING_LANGUAGE=en` and, optionally, `AGENTRING_WINDOW_HEIGHT=1150`.
-`AGENTRING_BASE=http://127.0.0.1:7803` points the UI at a lab service.
+For screenshots, launch with `AGENTRING_TAB=preview` (or `options`, `sources`,
+`general`; `options` is the Lighting page), `AGENTRING_LANGUAGE=en` and,
+optionally, `AGENTRING_WINDOW_HEIGHT=1150`, `AGENTRING_OPEN_SETTINGS=1`,
+`AGENTRING_APPEARANCE=light|dark`. On the Lighting page,
+`AGENTRING_LIGHTING_SECTION=display|standby|layout|states` picks a section and
+`AGENTRING_MOTION_PREVIEW=thinking:breathe` starts an effect preview.
+`AGENTRING_BASE=http://127.0.0.1:7803` points the UI at a lab service;
+`AGENTRING_DATA_DIR`, `AGENTRING_HTTP_PORT` / `AGENTRING_STREAM_PORT`,
+`AGENTRING_GEOMETRY` and `AGENTRING_FIRMWARE_BASE` override the service side.
 
 The app is a menu-bar utility (`LSUIElement`), so it has no Dock icon. If the
 menu-bar icon is hidden, allow AgentRing in macOS “Menu Bar” settings and in any
@@ -138,7 +165,8 @@ logs.
 - Two-space JavaScript, four-space Swift, two-space C++.
 - Keep pure logic in `AgentRingCore/` so it can be tested without HTTP or timers.
 - Use `fix(area): …` / `feat(area): …` commit subjects; explain *why* in the body.
-- CI runs the DSH plugin test, Swift core tests, a Swift/Xcode app build and an
+- CI runs `npm run version:check`, the DSH plugin test, the Swift core tests, a
+  Swift/Xcode app build (asserting the binary contains no USB serial code) and an
   ESP32 firmware compile; run the same locally before opening a PR.
 - Do not commit Wi-Fi credentials, tokens or signing material.
 
@@ -155,7 +183,9 @@ logs.
 - `docs/configuration.md` / `docs/configuration.zh.md` and the relevant ADR must
   change with any config field, route or rendering rule.
 - Screenshots live in `docs/images/`. Rebuild the app first so the version in the
-  sidebar is current.
+  sidebar is current. The checked-in images are from 0.4.0 and the App Store
+  shots in `macos/AppStore/screenshots/` from 0.9.2, so both predate the current
+  General and Sources pages; recapture them when the interface changes.
 
 ## Release checklist
 

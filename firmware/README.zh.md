@@ -23,22 +23,25 @@ ESP32-C3 Arduino 工程（sketch）。它拆成了几个小模块：
 - Wi-Fi：NVS 凭据 + SoftAP/配网页面；串口后备
 - 配对：固件 0.10.0 起首次使用在 App 里配对一次（Mac 下发 secret 存 NVS）；未配对时
   蓝呼吸并可见于配对窗口；10 秒内连续断电重插 3 次清除配对；串口 `pair` / `pair clear`
+- LED 反馈：开机两圈快闪、两颗青点找 Wi-Fi、1.5 秒没有新帧开始画琥珀色断联彗星、
+  30 秒后熄灭直到帧流恢复；刚配对成功的 5 秒内保持熄灭等待重连
 
 接线、供电、编译和烧录说明见 [docs/hardware.zh.md](../docs/hardware.zh.md)。
 
 
 ## OTA 更新
 
-App Store 版使用 `min_spiffs` 分区：两个 1.5 MB app 槽加 OTA 数据扇区。固件在
+App Store 版使用 `min_spiffs` 分区：两个 1.92 MB app 槽加 OTA 数据扇区。固件在
 `:8080` 上提供带 token 的 `POST /ota`，接收原始 app 镜像并写入非活动槽；
-`GET /version` 返回 `AGENTRING_FW_VERSION`。macOS App 使用官网 manifest 镜像，
-上传前校验 SHA-256。从旧 `huge_app` 迁移需要一次 USB 重刷，之后只走 Wi-Fi。
+`GET /version` 返回 `AGENTRING_FW_VERSION`（当前 `0.10.5`）。macOS App 使用官网
+manifest 镜像，上传前校验 SHA-256。从旧 `huge_app` 迁移需要一次 USB 重刷，之后只走
+Wi-Fi。
 
 ## 配对接口
 
 | 方法与路径 | 说明 |
 |---|---|
-| `GET /pair` | `{"id":"65123456","host":"<pair_host>","paired":true,"fw":"0.10.0"}` |
+| `GET /pair` | `{"id":"65123456","host":"<pair_host>","paired":true,"fw":"0.10.5"}` |
 | `POST /identify` | 闪灯 5 次，回 `{"ok":true}`（需 `X-AgentRing-Token`） |
 | `POST /unpair` | 清除配对，1 秒后重启（需 token） |
 
@@ -53,12 +56,13 @@ GET  /geometry                        -> {"pixels":24,"shape":"ring"}
 POST /geometry?pixels=60&shape=strip  -> 写入 NVS 并重置帧流
 ```
 
-`POST` 需要与 OTA 相同的 `X-AgentRing-Token`。App 里的入口是
-**通用 → 连接 → 灯珠 → 修改**，写入后会自动回读。
+`POST` 需要与 OTA 相同的 `X-AgentRing-Token`。App 里的入口是灯环行菜单的
+**修改灯珠…**（尚未配对任何灯环时是 **灯珠** 行），写入后会自动回读。
 
 ## 发布构建与托管
 
-App 从官网下载 USB 镜像。下面的脚本会生成普通 app 镜像、完整恢复镜像和 SHA-256 manifest：
+App 通过 Wi-Fi OTA 下载官网镜像（网页刷写器也用同一批镜像刷空白板）。下面的脚本会
+生成普通 app 镜像、完整恢复镜像和 SHA-256 manifest：
 
 ```sh
 node scripts/build-firmware.mjs --public-dir ../web/public/agentring/firmware

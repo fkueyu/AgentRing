@@ -8,8 +8,9 @@
 - Xcode 命令行工具（`swift`、`swiftc`、`iconutil`、`sips`）。
 - Python 3 + Pillow，用于 `macos/make-icon.py`。
 - Arduino IDE 2.x + esp32 core 3.x（固件）。
-- Node.js 22+ 只用于 DSH 插件测试和可选的 Codex / Claude hook 安装器；
-  AgentRing 运行时没有 Node 依赖。
+- Node.js 22+ 只用于开发脚本：DSH 插件测试、Codex / Claude / WorkBuddy hook
+  安装器、`install:app`、`version:sync` / `version:check`、`build:firmware` 和
+  `tools/ring-ascii.mjs`；AgentRing 运行时没有 Node 依赖。
 - DeepSeek Harness CLI（插件开发，`dsh`）。
 
 ## 初始化
@@ -37,12 +38,13 @@ App 提供简中/英文。静态文案在
 
 ```sh
 npm test                                        # DSH 插件
-swift test --package-path macos/AgentRingCore   # 42 个测试
+swift test --package-path macos/AgentRingCore   # 60 个测试
 ```
 
 Swift 测试覆盖每会话状态机（完成停留、静默降级、session-end 宽限、乱序保护、
-持久化）、v3 配置默认值/范围/回退，以及 72 字节帧渲染（布局、语义/来源颜色、
-待机、功耗预算、夜间模式）。修 `AgentRingCore` 的 bug 前先加回归测试。
+持久化）、v3 配置默认值/范围/回退、帧渲染（布局、语义/来源颜色、待机、功耗预算、
+夜间模式）、设备几何、演示导演、固件清单/版本辅助和配对核心（行解析、hello 解析、
+配对存储、secret/rekey/revoke）。修 `AgentRingCore` 的 bug 前先加回归测试。
 
 构建 App：
 
@@ -64,21 +66,39 @@ xcodebuild -project macos/AgentRing.xcodeproj -scheme AgentRing \
 - `RingConfig.swift` — v3 schema、默认值、范围、回退。
 - `FrameRenderer.swift` — 纯渲染：布局、配色、动效、gamma、功耗、待机、夜间。
 - `RingModels.swift` — 事件、snapshot、wire/持久化类型、hook mapper。
+- `RingTypes.swift` — 模型与渲染器共用的几何/枚举类型。
+- `DeviceGeometry.swift` — 灯珠数与灯环/灯条校验和默认值。
+- `PairingLine.swift`、`PairingStore.swift`、`StreamHello.swift` — 配对行格式、
+  `rings.json`/`identity.json` 持久化和 hello 解析。
+- `FirmwareManifest.swift`、`FirmwareVersion.swift` — OTA 清单模型与版本比较。
+- `DemoDirector.swift` — 演示模式的三个合成会话。
 
 内嵌服务与 App 在 `macos/Sources/AgentRing/`：
 
 - `EmbeddedService.swift` — HTTP 7801、TCP 7802、预览、持久化、来源。
 - `HTTPServer.swift` — loopback HTTP/1.1 服务。
-- `FrameStreamServer.swift` — TCP 帧流与 Bonjour 广播。
-- `AgentRingApp.swift` — 菜单栏场景、设置窗口、AppDelegate。
-- `AgentRingModel.swift` — `/state`（1.5 s）、`/health`（3 s）、配置防抖。
-- `RingLayerView.swift` — `/frame` 驱动的 24 个 CALayer。
+- `FrameStreamServer.swift` — TCP 帧流、hello/配对状态机与 Bonjour 广播。
+- `FirmwareUpdater.swift` — 清单拉取、SHA-256 校验与 Wi-Fi OTA。
+- `AgentRingApp.swift` — 设置 `Window` 与 AppDelegate
+  （`StatusItemController.swift` 负责 `NSStatusItem` 及其菜单）。
+- `AgentRingModel.swift` — `/state`（1.5 s）、`/health`（3 s，配对窗口打开时 1.5 s）、
+  `/sources`（10 s）、配置防抖。
+- `RingLayerView.swift` — 每个灯珠一个 CALayer，由 `/frame` 以 30 fps 驱动。
 - `SettingsView.swift`、`PreviewTab.swift`、`LightingTab.swift`、
-  `SourcesTab.swift`、`GeneralTab.swift` — 四页界面。
+  `LightingPanels.swift`、`SourcesTab.swift`、`GeneralTab.swift` — 四页界面及面板。
+- `RingManagementSheets.swift`、`GeometryEditor.swift`、`ControllerSetupView.swift`
+  — 配对、重命名、几何与接入引导弹窗。
+- `DesignSystem.swift`、`SettingsControls.swift`、`Theme.swift`、`MenuBarIcon.swift`、
+  `Localization.swift` — 通用控件、状态样式、菜单栏合成图与运行时字符串。
 
-截图可用 `AGENTRING_TAB=preview`（或 `lights`、`sources`、`options`）、
-`AGENTRING_LANGUAGE=en`、必要时 `AGENTRING_WINDOW_HEIGHT=1150`。
-`AGENTRING_BASE=http://127.0.0.1:7803` 让 UI 指向实验服务。
+截图可用 `AGENTRING_TAB=preview`（或 `options`、`sources`、`general`，其中 `options`
+是灯光页）、`AGENTRING_LANGUAGE=en`，必要时 `AGENTRING_WINDOW_HEIGHT=1150`、
+`AGENTRING_OPEN_SETTINGS=1`、`AGENTRING_APPEARANCE=light|dark`。灯光页内可用
+`AGENTRING_LIGHTING_SECTION=display|standby|layout|states` 选小节，
+`AGENTRING_MOTION_PREVIEW=thinking:breathe` 直接进入效果预览。
+`AGENTRING_BASE=http://127.0.0.1:7803` 让 UI 指向实验服务；服务侧的覆盖变量有
+`AGENTRING_DATA_DIR`、`AGENTRING_HTTP_PORT` / `AGENTRING_STREAM_PORT`、
+`AGENTRING_GEOMETRY` 和 `AGENTRING_FIRMWARE_BASE`。
 
 App 是菜单栏工具（`LSUIElement`），没有 Dock 图标。图标被隐藏时，在 macOS
 「菜单栏」设置和 Thaw / Bartender / Ice 里允许 AgentRing。
@@ -128,8 +148,8 @@ AGENTRING_E2E_HTTP_PORT=1811 AGENTRING_E2E_STREAM_PORT=1812 python3 scripts/pair
 - JavaScript 两空格、Swift 四空格、C++ 两空格。
 - 纯逻辑放 `AgentRingCore/`，便于脱离 HTTP/定时器测试。
 - commit 用 `fix(area): …` / `feat(area): …`，正文解释*为什么*。
-- CI 跑 DSH 插件测试、Swift core 测试、Swift/Xcode 构建和 ESP32 固件编译；
-  开 PR 前本地跑一遍。
+- CI 跑 `npm run version:check`、DSH 插件测试、Swift core 测试、Swift/Xcode 构建
+  （并断言二进制不含串口刷写代码）和 ESP32 固件编译；开 PR 前本地跑一遍。
 - 不要提交 Wi-Fi 凭据、token 或签名材料。
 
 ## 文档
@@ -141,7 +161,9 @@ AGENTRING_E2E_HTTP_PORT=1811 AGENTRING_E2E_STREAM_PORT=1812 python3 scripts/pair
 - 每篇说明文档都有中英两版；同一次改动里一起更新。`CHANGELOG.md` 保持英文。
 - 配置字段、路由或渲染规则变化时，`docs/configuration.md` / `.zh.md` 和对应
   ADR 要一起改。
-- 截图在 `docs/images/`；先重新构建 App，确保侧边栏版本是最新的。
+- 截图在 `docs/images/`；先重新构建 App，确保侧边栏版本是最新的。仓库现有的
+  `docs/images/` 截图来自 0.4.0，`macos/AppStore/screenshots/` 来自 0.9.2，都早于当前的
+  通用页和来源页；界面变化时应重新截图。
 
 ## 发布清单
 

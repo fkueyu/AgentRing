@@ -11,8 +11,9 @@ re-litigated.
 **Status:** accepted, 2026-11-24.
 
 The app needs a menu-bar count even when the preview window is closed. Today it
-polls `/state` every 1.5 s and `/health` every 3 s; the preview fetches `/frame`
-at 30 fps only while visible.
+polls `/state` every 1.5 s, `/health` every 3 s (1.5 s while a pairing window is
+open) and `/sources` every 10 s; the preview fetches `/frame` at 30 fps only
+while visible.
 
 | Option | Tradeoff |
 |---|---|
@@ -30,46 +31,53 @@ clients make polling measurable.
 
 **Status:** accepted, 2026-11-24.
 
-`renderFrame` is the single visual contract: the app preview reads it over
-`/frame` and the ESP32 reads the same 72-byte bytes over the TCP stream. Effect
-IDs, labels and defaults live in `macos/AgentRingCore/Sources/AgentRingCore/RingConfig.swift`; the app fetches them from `GET /capabilities` instead
-of maintaining a second picker/label table.
+`FrameRenderer.render` is the single visual contract: the app preview reads it
+over `/frame` and the ESP32 reads the same `pixels × 3` bytes over the TCP
+stream. The allowed effect sets and their defaults live in
+`macos/AgentRingCore/Sources/AgentRingCore/RingConfig.swift`; the option labels,
+blurbs, swatches and standby defaults live in `Capabilities.fallback` in
+`macos/Sources/AgentRing/AgentRingModel.swift`, which the service serves at
+`GET /capabilities`. The app decodes that response instead of maintaining a
+second picker/label table.
 
-**Tradeoff:** the app has a small offline fallback so settings still render when
-the service is down; adding an effect while offline is not meaningful. The
-renderer switch still needs a code branch per effect, but config validation and
-UI options come from one catalogue.
+**Tradeoff:** the app keeps `Capabilities.fallback` itself as an offline
+fallback so settings still render when the service is down; adding an effect
+means updating both `RingConfig` and that fallback. The renderer switch still
+needs a code branch per effect, but config validation and UI options come from
+one catalogue.
 
 ## ADR-004: The control plane is loopback-only
 
 **Status:** accepted, 2026-11-24.
 
-Only `/frame`, `/health` and the read-only 7802 frame stream are reachable from
-the LAN (the ESP32 needs them).
-The preview, `/state`, `/config`, `/config/reset` and all mutations are
-loopback-only. `/state` contains cwd paths, so exposing it to the LAN was both a
-privacy and an unnecessary attack-surface problem.
+All HTTP routes on 7801 — including `/state`, `/config`, `/config/reset`,
+`/sources`, `/frame`, `/health`, `/preview` and every mutation — bind
+`127.0.0.1` and reject non-loopback requests with 403. Only the read-only TCP
+frame stream on 7802 is reachable from the LAN, because that is the one thing
+the ESP32 needs. `/state` contains cwd paths, so exposing it to the LAN was both
+a privacy and an unnecessary attack-surface problem.
 
-preview is needed later, add a read-only, redacted `/public/state` rather than
-opening the existing endpoints.
+If a LAN preview is needed later, add a read-only, redacted `/public/state`
+rather than opening the existing endpoints.
 
 ## ADR-005: Push frames over a persistent raw TCP stream
 
 **Status:** accepted, 2026-11-24.
 
 The ring only needs a read-only visual feed. Rather than one HTTP request per
-frame, the service listens on TCP 7802 and writes one 72-byte frame per 33 ms
-tick to every connected client. The firmware keeps one `WiFiClient` open and
-reads exact 72-byte frames; a short read drops the socket and triggers
-re-resolution/reconnect. The renderer and preview remain in the service, so
-`/frame` and the stream still share one `renderFrame` result.
+frame, the service listens on TCP 7802 and writes one `pixels × 3`-byte frame per
+33 ms tick to every connected client (72 bytes on the default 24-LED ring). The
+firmware keeps one `WiFiClient` open and reads exact `pixels × 3`-byte frames; a
+short read drops the socket and triggers re-resolution/reconnect. The renderer
+and preview remain in the service, so `/frame` and the stream still share one
+`FrameRenderer.render` result.
 
 **Measured:** the stream ran at ~29-30 fps versus ~22-23 fps with HTTP polling.
 
-**Robustness:** the firmware keeps a 2 s stream-read timeout (system load can
-stall the Node timer briefly) and paces LED updates to `FRAME_INTERVAL_MS`,
-dropping already-buffered stale frames in favour of the newest one. A local
-stream client is excluded from the `/health` LAN counters.
+**Robustness:** the firmware keeps a 2 s stream-read timeout (system load or
+App Nap can stall the app's 33 ms pump briefly) and paces LED updates to
+`FRAME_INTERVAL_MS`, dropping already-buffered stale frames in favour of the
+newest one. A local stream client is excluded from the stream's LAN counters.
 
 **Tradeoffs:** a second LAN port must be allowed through the firewall; the
 protocol has no per-frame error correction (a dropped TCP connection simply
@@ -101,9 +109,10 @@ folds both into one catalogue, so the two pickers now speak the same language.
 
 The motion page needs to show effects that are not currently on the ring. The
 app deliberately does not render them locally: `/preview?state=&effect=` builds
-a one-agent synthetic snapshot and runs the same `renderFrame`, returning the
-usual 72-byte frame. It never touches the live snapshot or the physical ring's
-stream, and the app points its rail at that URL until the user returns to live.
+a one-agent synthetic snapshot and runs the same renderer, returning the usual
+`pixels × 3`-byte frame. It never touches the live snapshot or the physical
+ring's stream. The app used to point its rail at that URL; since ADR-010 the
+rail still reads `/frame`, and the service mirrors the same preview there.
 
 **Tradeoff:** one more loopback route and a second frame-fetch loop while the
 motion page previews. In exchange, an effect preview cannot drift from the
@@ -136,8 +145,9 @@ the curated ramps + `rainbow`). `state` and `source` are identity palettes;
 are spread around the ring; `rainbow` is the drifting hue wheel. Waiting / done
 / error always keep their `stateColors` entry. A palette is a value: selecting
 one never rewrites another field. Themes, `colorMode`, `gradientTo`,
-`solidColorBy` and `motion.tempo` are removed, and v2 configs are migrated by
-following what was visible (see [Configuration](configuration.md#migration-to-v3)).
+`solidColorBy` and `motion.tempo` are removed. There is no automatic v2 → v3
+migration: a v2 config is read as a v3 one with missing fields falling back to
+defaults (see [Configuration](configuration.md#migration)).
 
 The app goes from five lighting sections to four. Colour and motion now share
 the **States** section: one accent picker with only the colour wells that the
@@ -149,8 +159,7 @@ colours.
 
 - The “state colour fading to a chosen second colour” look is gone. Curated
   ramps provide gradient looks; identity palettes stay flat, which is what makes
-  them readable on 6-LED arcs. A v2 gradient with a custom theme migrates to a
-  flat identity palette.
+  them readable on 6-LED arcs.
 - The renderer resolves the accent per LED and needs the segment index, so
   `lightFor` takes `(segment, segments)`. Negligible at 24 LEDs / 30 fps.
 - `stateColors` and `sources` remain maps, but their wells are now only shown
@@ -162,7 +171,8 @@ colours.
 
 ## ADR-009: Detect agent wiring from manifests, not CLIs
 
-**Status:** accepted, 2026-11-25.
+**Status:** accepted, 2026-11-25. Partly superseded: the current build is
+probe-only.
 
 The Sources page needs to say whether an agent tool and its AgentRing bridge are
 installed. The three options:
@@ -174,25 +184,27 @@ installed. The three options:
 | Infer from traffic only | Proves a working bridge, but shows nothing before the first session and cannot explain what is missing |
 
 **Decision:** a registry of filesystem probes in `macos/Sources/AgentRing/EmbeddedService.swift`, one
-per agent, served by the loopback-only `GET /sources`. A probe reports installed
-(app bundle / data directory / CLI), bridge state (`installed`, `missing`,
-`disabled`, `mismatch`, `manual`), `installable`, and the exact command. The
-running DSH profile is parsed from the desktop host process arguments, so a
-plugin installed in a different profile is a visible mismatch instead of a
-false success.
+per agent, served by the loopback-only `GET /sources`. The app re-reads the
+report every 10 s. Activity is deliberately not part of the payload; the page
+joins `/sources` with the sessions from `/state`.
 
-The app re-reads the report every 10 s. For Codex and Claude, `installable` is
-true and `POST /sources/<id>/install` runs AgentRing's own installer script; the
-script merges into the tool's config, keeps foreign hooks, backs up the original
-and is idempotent. Only scripts in `BRIDGE_INSTALLERS` are runnable: a probe's
-display command (DSH's package-manager command) remains copy-only, so the
-endpoint can never be used to run an arbitrary command. Activity is deliberately
-not part of the payload; the page joins `/sources` with the sessions from
-`/state`.
+The original design had probes report installed plus a bridge state
+(`installed`, `missing`, `disabled`, `mismatch`, `manual`), `installable` and the
+exact command, with `POST /sources/<id>/install` running whitelisted installers
+for Codex and Claude. In the current build the probe is simpler: it reports
+`detected`, `install.path`, and a bridge of `installed` or `missing` with
+`kind: "hooks"`, `detail`, `installable: false` and no command. The page still
+knows how to render `disabled` / `mismatch` / `manual` and a copyable command,
+but no probe produces them yet. `POST /sources/<id>/install` returns `501`;
+hooks are installed with `npm run install:codex` / `install:claude` /
+`install:workbuddy`, and the DSH plugin with `dsh plugin`. In particular, the
+running DSH profile is no longer parsed from host process arguments, so a plugin
+installed in another profile is simply reported as `missing`.
 
-**Tradeoffs:** a bundle disabled by a loader patch row is invisible to the probe
-(only the profile bundle list is checked), external changes lag by up to the
-poll interval, and installing a hook still needs the tool's own one-time trust
+**Tradeoffs:** detection is heuristic and only as good as the files each probe
+reads (for example, WorkBuddy is detected from `~/.codebuddy/settings.json` only,
+not `~/.workbuddy/settings.json`), external changes lag by up to the poll
+interval, and installing a hook still needs the tool's own one-time trust
 confirmation before it fires. A new agent needs a probe (and an installer if it
 gets one-click support) rather than just an `/ingest` call; `/ingest` remains
 the generic contract, and the probe only explains the setup.
@@ -203,8 +215,8 @@ the generic contract, and the probe only explains the setup.
 
 Auditioning an effect only on the screen was not enough: the user wants the
 physical ring to show the same synthetic frame while choosing an effect. The app
-therefore asks the service to hold a temporary preview override:
-TCP stream all serve the synthetic frame while the override is active;
+therefore asks the service to hold a temporary preview override: while it is
+active, `/frame` and the TCP stream all serve the synthetic frame;
 `DELETE /preview` restores the live snapshot. The app refreshes the TTL (45 s
 default, 15 s heartbeat) while the preview is open and clears it when the
 preview closes, the section changes or the window disappears. An expired
@@ -240,10 +252,12 @@ window keeps the connection and lists the ring as a candidate, and the `pair`
 line is sent only after the user picks it. Paired rings connect only to the Mac
 whose TXT `id` equals their `pair_host`. The Mac persists `rings.json`, supports
 several rings, identify and forget; forget tries the online `/unpair` first and
-otherwise records `revoked` so the ring clears itself on its next connection. Old
-v1 firmware keeps receiving frames but is never auto-claimed; the app labels it
-“Legacy ring” and points at the OTA. The full protocol is in
-[`pairing.md`](pairing.md).
+otherwise records `revoked` so the ring clears itself on its next connection. A
+ring can also re-key a known `ring_id` when it presents a new secret; a revoke
+clears the stored pairing on its next hello. Rings on firmware older than 0.10.0
+keep receiving frames but are never auto-claimed; the service reports them as a
+legacy entry named “Legacy ring” (tagged “Old firmware”) and points at the OTA.
+The full protocol is in [`pairing.md`](pairing.md).
 
 **Tradeoffs:** team users need one manual pairing (and one more per extra Mac); a
 copied or restored `rings.json` can leave two Macs with the same `host_id`, in

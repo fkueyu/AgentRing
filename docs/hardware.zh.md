@@ -48,26 +48,29 @@ firmware/esp32/agentring_ring/
 
 Wi-Fi 在运行时配置，不编译进固件：
 
-- 启动时从 NVS 读取凭据。如果没有凭据，或者保存的网络连不上，设备会开一个名为
-  `AgentRing-<ring_id>`（8 位 hex）的 SoftAP，并在 `http://192.168.4.1/` 提供配网页面。
+- 启动时从 NVS 读取凭据（没有时用 `config.h` 里的 `WIFI_SSID` / `WIFI_PASS` 作为编译期
+  后备）。完全没有凭据时，设备会立刻开一个名为 `AgentRing-<ring_id>`（8 位 hex，
+  channel 6）的 SoftAP，并在 `http://192.168.4.1/` 提供配网页面；有凭据但连不上时会先
+  重试 120 秒（`AGENTRING_PORTAL_AFTER_MS`），之后才回退到配网页面。
 - 配网页面会扫描 2.4 GHz 网络，可以按编号选择，也可以手动输入隐藏 SSID；同时选择灯的
   形态与灯珠数（默认 24 颗灯环），保存后关闭热点。
 - 串口后备配置，115200 波特率：
 
 ```text
-wifi            serial provisioning
+wifi / wifi set serial provisioning
 wifi portal     start the SoftAP again
-wifi status     show SSID / IP / RSSI / MAC
+wifi status     show SSID / IP / RSSI / MAC（配网页面开着时还显示 portal 地址）
 wifi clear      erase saved Wi-Fi
-pair            show pairing state
+pair            show pairing state（别名 pair status）
 pair clear      clear pairing and restart
 geometry        show pixel count and shape
 geometry 60 strip   set 1–300 pixels, ring or strip (persisted in NVS)
-info            LED pin/count/shape, frame interval, Wi-Fi state, portal URL
+info            firmware、ring id、配对状态、LED 引脚/数量/形态、帧间隔、Wi-Fi 状态
 reboot
+help            list the serial commands
 ```
 
-`config.h` 仍支持 `WIFI_SSID` / `WIFI_PASS` 作为编译期后备；正常流程请留空。
+`config.h` 仍支持 `WIFI_SSID` / `WIFI_PASS` 作为编译期后备（空值或占位符会被忽略）。
 `AP_PASSWORD` 留空表示配网热点无密码；需要密码就填上。
 
 ## 编译与烧录
@@ -86,7 +89,8 @@ FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs"
 - 原生 USB 口上的 `Serial` 需要 **USB CDC On Boot: Enabled**。
 - **min_spiffs** 提供两个 1.92 MB app 槽用于 Wi-Fi OTA；固件约占 55%。
 - 板子会自动复位进 ROM 引导程序；如果上传卡在“Connecting…”，按住 BOOT 再点一下 RST。
-- `Serial` 为 115200。启动横幅会打印 `LED: GPIO10 x24, frame 33ms`。
+- `Serial` 为 115200。启动横幅会打印 `AgentRing ring firmware`、`fw: 0.10.5  ring id: …`、
+  `LED: GPIO10 x24 (ring), frame 33ms` 和命令列表。
 
 ## 排错
 
@@ -95,8 +99,8 @@ FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs"
 | 灯环不亮 | 5 V 电源、共地、DIN 是否在 GPIO10、330 Ω 电阻，以及串口 `info` |
 | 灯环一直是蓝色呼吸，不显示 agent 颜色 | 蓝呼吸 = 未配对：打开 App **配对灯环…** 窗口；已配对但仍蓝呼吸时 `curl http://<mac>:7801/health`，`streamClients` 应为 1、`streamFrames` 约 30/s 增长，防火墙放行 TCP 7802 |
 | 配对窗口里没有候选灯环 | Mac 与灯环在同一 2.4 GHz 网段、允许 mDNS 组播、AP 未开 client isolation；用 `dns-sd -B _agentring._tcp local.` 与 `ping <ring-ip>` 诊断；旧固件先升级 App 与固件 |
-| 升级固件后仍不配对/仍显示旧灯环 | 旧固件（v1）不会发 v2 hello；在 App 里 OTA 到 0.10.0 后重新打开配对窗口 |
-| 换了 Mac 的位置后灯环找不到 | mDNS 会选同网段的 IPv4；如果 Mac 换了网络，用 `AGENTRING_HOST` 指定一个静态主机地址 |
+| 升级固件后仍不配对/仍显示旧灯环 | 0.10.0 之前的固件不发 v2 hello；在 App 里 OTA 到 0.10.0 或更高（当前 0.10.5）后重新打开配对窗口 |
+| 换了 Mac 的位置后灯环找不到 | mDNS 会选同网段的 IPv4；如果 Mac 换了网络或组播被过滤，在 `config.h` 设置 `AGENTRING_HOST` 并重新编译固件 |
 | 配网页面没有弹出 | 连到 `AgentRing-<ring_id>`，手动打开 `http://192.168.4.1/` |
 | 烧录找不到板子 | 重插 USB；换数据线；检查 `/dev/cu.usbmodem*` |
 | 颜色看起来是红绿互换的 | 确认 RGB → GRB 转换；代码对 WS2812B 用的是 GRB |

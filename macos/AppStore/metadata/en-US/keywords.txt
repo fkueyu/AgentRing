@@ -1,1 +1,1 @@
-AI agent,status light,menu bar,LED ring,ESP32,developer tools,Codex,Claude,DeepSeek,firmware
+AI agent,status light,menu bar,LED ring,ESP32,Codex,Claude,DeepSeek,WorkBuddy,firmware

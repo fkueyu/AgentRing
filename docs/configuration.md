@@ -10,14 +10,18 @@ The embedded service owns all display behaviour. It stores its state under
 |---|---|
 | `config.json` | v3 display/layout/motion/source configuration |
 | `state.json` | last session snapshot, restored after a service restart |
-| `hook.sh` / `hook.log` | shared Codex/Claude hook shim and its short trace log |
+| `rings.json` | paired rings, secrets and the revoke list |
+| `identity.json` | this Mac's `hostId` (UUID v4) |
+| `hook.sh` / `hook.log` | shared Codex/Claude/WorkBuddy hook shim and its short trace log |
 
 ## Configuration groups
 
-`POST /config` accepts a partial v3 object; the service sanitizes it and writes
-the merged result. The macOS app posts the whole object on each edit, and every
-field is read as a plain value: there is no “did the caller mean to change this?”
-heuristic and no theme that rewrites unrelated fields.
+`POST /config` (and `PATCH /config`) accepts a v3 object. Every missing field
+falls back to its **default**, not to the current value, so callers must send
+the whole object — the macOS app does. The service sanitizes the result, writes
+it atomically and replies with the sanitized config. Every field is read as a
+plain value: there is no “did the caller mean to change this?” heuristic and no
+theme that rewrites unrelated fields.
 
 ### Display
 
@@ -34,7 +38,7 @@ heuristic and no theme that rewrites unrelated fields.
 | `currentLimitMa` | 300–2000 | 900 | Frame is scaled down when estimated draw exceeds this |
 | `nightMode.enabled` | boolean | false | |
 | `nightMode.startMinute` / `endMinute` | 0–1439 | 23:00–07:00 | Minute of day |
-| `nightMode.brightness` | 0.02–0.5 | 0.08 | Lower bound inside the window |
+| `nightMode.brightness` | 0.02–0.5 | 0.08 | Lower bound inside the window; the app's slider exposes 0.02–0.40 |
 
 ### Layout
 
@@ -61,8 +65,8 @@ heuristic and no theme that rewrites unrelated fields.
 | `staleMinutes` | 2–60 | 10 |
 
 `comet` is shown as Orbit and `patches` as Raindrops; `flash` and `blink` both
-read as Flash. `solid` (Steady) is kept only for done/error. Effects removed from
-a state migrate to that state's current default on load.
+read as Flash. `solid` (Steady) is kept only for done/error. An effect that is
+not allowed for a state (or was removed) falls back to that state's default.
 
 Each state has its own `speeds.<state>` multiplier, edited per row in the app's
 state table. `display.standbySpeed` is independent: standby does not use the
@@ -102,8 +106,11 @@ built-in defaults.
 ### Migration
 
 The current config version is 3. The embedded service reads an existing v3
-`config.json`; v1/v2 migration is not part of the current App Store build yet.
-Back up `~/.agentring/config.json` before moving an old config.
+`config.json`; there is no v1/v2 migration code. Missing fields fall back to
+their defaults and unknown keys are dropped on the next write. The only legacy
+value that is still recognised is `standby: "rainbow"`, which sanitizes to
+`standby: "orbit"` with `standbyPalette: "rainbow"`. Back up
+`~/.agentring/config.json` before moving an old config.
 
 ## Source detection
 
@@ -118,15 +125,17 @@ installs or edits anything.
 | `dsh` | `~/.dsh` exists | the profile `package.json` lists an AgentRing bundle or `node_modules/@local/agentring-dsh` exists |
 | `codex` | `~/.codex` exists | `~/.codex/hooks.json` contains `agentring` |
 | `claude` | `~/.claude` exists | `~/.claude/settings.json` contains `agentring` |
-| `workbuddy` | `~/.codebuddy` exists | `~/.codebuddy/settings.json` contains `agentring`; the installer also writes the desktop app's `~/.workbuddy/settings.json` |
+| `workbuddy` | `~/.codebuddy` exists | `~/.codebuddy/settings.json` contains `agentring`; the installer also writes the desktop app's `~/.workbuddy/settings.json`, but the probe does not read that file |
 
-`bridge.state` is `installed` or `missing`. The embedded probe reports
-`installable: false`; hook installation is a repo command
-(`npm run install:codex` / `npm run install:claude` /
-`npm run install:workbuddy`), and
+`bridge.state` is `installed` or `missing` (the page also knows how to show
+`disabled`, `mismatch` and `manual`, but the current probe never reports them).
+The embedded probe reports `installable: false` and no `command`; hook
+installation is a repo command (`npm run install:codex` /
+`npm run install:claude` / `npm run install:workbuddy`), and
 `POST /sources/<id>/install` returns `501` in this build. The page still shows
-the detected status, source toggles and colours. Adding an agent later means one
-probe in `macos/Sources/AgentRing/EmbeddedService.swift`.
+the detected status, source toggles and colours. Adding an agent later means a
+probe in `macos/Sources/AgentRing/EmbeddedService.swift`, plus its entry in
+`SourcesTab.knownIDs` and the default `sources` map in `RingConfig`.
 
 Example:
 
@@ -168,30 +177,31 @@ change what the ring shows.
 |---|---|---|
 | GET | `/state` | Sessions, active count and timestamps; add `?config=1` to include config |
 | GET | `/config` | Full v3 configuration |
-| GET | `/capabilities` | Effect and palette IDs, labels, swatches and defaults |
+| GET | `/capabilities` | Effect and palette IDs, labels, swatches and defaults (`version: 2`) |
 | GET | `/sources` | Install and connection status per registered agent; loopback only |
 | POST | `/sources/<id>/install` | Returns 501 in this build; hooks are installed from the repo |
-| POST | `/config` | Partial or full v3 update; sanitized and persisted |
+| POST, PATCH | `/config` | Full v3 object; sanitized, persisted and echoed back |
 | POST | `/config/reset` | Restore the service-owned defaults |
 | POST | `/ingest` | Unified event: `{source, event, session_id, cwd, tool, kind, message}` |
-| POST | `/ingest?source=codex` | Raw Codex/Claude hook payload; mapped by the service |
+| POST | `/ingest?source=codex` | Raw Codex/Claude/WorkBuddy hook payload; mapped by the service |
 | POST | `/forget` | Remove one session (`{sessionId}`) or all (`{all:true}`) |
 | POST | `/demo` | `{enabled:true}` swaps in three synthetic sessions for demos/review; `{enabled:false}` restores live state |
-| GET | `/frame` | 72 bytes = 24 × RGB, `content-length: 72` (app preview) |
-| GET | `/preview?state=&effect=` | One-off 72-byte synthetic frame; loopback only |
-| POST | `/preview` | Mirror `{state, effect, ttlMs}` to the ring until the TTL expires; loopback only |
-| DELETE | `/preview` | Drop the preview and restore the live frame; loopback only |
-| GET | `/rings` | Paired rings (including legacy entries) |
-| GET | `/pairing` | Pairing window state and candidate rings |
-| POST | `/pairing/open` | `{seconds}` opens the pairing window (30–600 s, default 120) |
+| GET | `/frame` | Latest frame: `pixels × 3` bytes RGB (`content-length: pixels*3`; 72 bytes for 24 LEDs) |
+| GET | `/preview?state=&effect=` | One-off `pixels × 3` synthetic frame; 400 on an unknown state/effect; loopback only |
+| POST | `/preview` | Mirror `{state, effect, ttlMs}` to the ring until the TTL expires; replies `{ok, state, effect, expiresAt}`; loopback only |
+| DELETE | `/preview` | Drop the preview and restore the live frame (204); loopback only |
+| OPTIONS | any | Preflight; replies 204 |
+| GET | `/rings` | `{rings, hostId}`; rings include paired and legacy entries |
+| GET | `/pairing` | `{open, until, candidates[]}` |
+| POST | `/pairing/open` | `{seconds}` opens the pairing window (30–600 s, default 120); returns the pairing payload |
 | POST | `/pairing/close` | Closes the window and rejects unfinished candidates |
-| POST | `/pairing/accept` | `{id,name}` pairs the chosen candidate; persists after the ring confirms |
-| POST | `/rings/unpair` | `{id}` forgets a ring: online it calls the ring's `/unpair`, offline it records `revoked` |
-| POST | `/rings/rename` | `{id,name}` renames a ring |
-| POST | `/rings/identify` | `{id}` blinks the ring five times |
+| POST | `/pairing/accept` | `{id,name}` pairs the chosen candidate; persists after the ring confirms; 400/503 on failure |
+| POST | `/rings/unpair` | `{id}` forgets a ring: online it calls the ring's `/unpair`, offline it records `revoked`; replies `{ok, removed, ringReachable}` |
+| POST | `/rings/rename` | `{id,name}` renames a ring; replies `{ok, ring:{id,name,pixels,shape}}` |
+| POST | `/rings/identify` | `{id}` blinks the ring five times; 400 if the ring is not reachable |
 | GET | `/health` | Liveness, service version, session count, frame/stream counters, `hostId`/`hostName`/`pairing`/`rings[]` and the active preview |
-| TCP | `:7802` | Raw frame stream: 72 bytes per tick (~30 fps), one connection |
-| HTTP | ring `:8080` | Firmware OTA (`POST /ota` with `X-AgentRing-Token`, `GET /version`), `GET /pair`, `POST /identify` and `POST /unpair`; Wi-Fi/LAN only |
+| TCP | `:7802` | Raw frame stream: `pixels × 3` bytes per tick (~30 fps), one connection |
+| HTTP | ring `:8080` | `GET /version`, `GET /pair`, `GET /geometry`, token-protected `POST /geometry`, `POST /ota`, `POST /identify`, `POST /unpair` (`X-AgentRing-Token`); Wi-Fi/LAN only |
 
 `/capabilities` returns `{version: 2, standby, accents, standbyPalettes,
 effects}`. `accents` and `standbyPalettes` are option lists:
@@ -210,13 +220,15 @@ effects}`. `accents` and `standbyPalettes` are option lists:
 whether a tile shows discrete dots or a gradient strip, and whether colour wells
 are meaningful.
 
-`/health` also exposes `version`, `preview` (the active preview state or
-`null`), `frames`, `lanFrames`, `lanLastFrameAt`, `lanLastFrameFrom`,
-`lastFrameAt`, `lastFrameFrom`, `hostId`, `hostName`, `pairing:{open,until}`
-and `rings[]` (items: `id,name,pixels,shape,connected,ip,lastFrameAt,lastSeen,
-legacy`), plus `streamClients`, `streamFrames`, `streamLastFrameAt` and
-`streamLastFrameFrom`. The app prefers the stream counters for ring liveness and
-uses `rings[]` for each ring's ownership and online state.
+`/health` also exposes `ok`, `version`, `sessions`, `demo`, `port`, `pixels`,
+`shape`, `preview` (the active preview state or `null`), `frames`, `lanFrames`,
+`lanLastFrameAt`, `lanLastFrameFrom`, `lastFrameAt`, `lastFrameFrom`, `hostId`,
+`hostName`, `pairing:{open, until, candidates[]}` and `rings[]` (items:
+`id,name,pixels,shape,connected,ip,lastFrameAt,lastSeen,legacy`), plus
+`streamClients`, `streamFrames`, `streamLastFrameAt` and `streamLastFrameFrom`.
+The `lan*` counters are always `0` / `""` (kept for compatibility); the stream
+counters are the live ones. The app prefers the stream counters for ring
+liveness and uses `rings[]` for each ring's ownership and online state.
 
 HTTP binds `127.0.0.1:7801` (loopback only). The raw frame stream binds
 `0.0.0.0:7802` so the ESP32 can connect from the LAN. There is no authentication
@@ -232,10 +244,12 @@ or TLS. See [SECURITY.md](../SECURITY.md).
 - Sessions are serialized to `state.json` 400 ms after an event; heartbeats are
   intentionally not persisted on every tick. A restart restores sessions from
   this file.
-- The service runs inside the app; there is no daemon log, launchd job or
-  separate process to supervise.
-- `/state`, `/config`, `/sources` and the preview endpoints are loopback-only;
-  the TCP stream is read-only and LAN-visible.
+- The service runs inside the app; there is no daemon log or separate process
+  to supervise. (`npm run install:app` can register an optional LaunchAgent for
+  the direct-download build; the App Store build does not use it.)
+- All `7801` routes, including `/state`, `/config`, `/sources`, `/frame`,
+  `/health` and the preview and pairing endpoints, are loopback-only; the TCP
+  stream on `7802` is read-only and LAN-visible.
 
 ## Tuning notes
 

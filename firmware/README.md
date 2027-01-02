@@ -27,8 +27,10 @@ is split into small modules:
   out a secret stored in NVS). While unpaired it breathes blue and shows up in the
   pairing window; three power cycles within ten seconds clear the pairing; serial
   `pair` / `pair clear` inspect and clear it
-- LED feedback: two fast startup laps, two-dot Wi-Fi search, amber breathing for
-  30 s after the app link is lost, then all LEDs off until it reconnects
+- LED feedback: two fast startup laps, two-dot Wi-Fi search, an amber link-lost
+  comet after 1.5 s without a frame, then all LEDs off 30 s later until the
+  stream returns; a freshly paired ring stays dark for a 5 s grace period while
+  it reconnects
 
 See [docs/hardware.md](../docs/hardware.md) for wiring, power, build and flash
 instructions.
@@ -38,7 +40,7 @@ instructions.
 
 | Method and path | Meaning |
 |---|---|
-| `GET /pair` | `{"id":"65123456","host":"<pair_host>","paired":true,"fw":"0.10.0"}` |
+| `GET /pair` | `{"id":"65123456","host":"<pair_host>","paired":true,"fw":"0.10.5"}` |
 | `POST /identify` | blink five times, reply `{"ok":true}` (requires `X-AgentRing-Token`) |
 | `POST /unpair` | clear the pairing, restart after 1 s (requires the token) |
 
@@ -46,12 +48,13 @@ See [docs/pairing.md](../docs/pairing.md) for the protocol.
 
 ## OTA updates
 
-The App Store build uses the `min_spiffs` partition layout: two 1.5 MB app slots
+The App Store build uses the `min_spiffs` partition layout: two 1.92 MB app slots
 plus the OTA data sector. The firmware listens on `:8080` for a token-protected
 `POST /ota` with a raw application image and writes it to the inactive slot via
-`Update`. `GET /version` returns `AGENTRING_FW_VERSION`. The macOS app sends the
-official manifest image and verifies its SHA-256 before upload. USB migration is
-needed once from an older `huge_app` image; after that, updates are Wi-Fi only.
+`Update`. `GET /version` returns `AGENTRING_FW_VERSION` (currently `0.10.5`). The
+macOS app sends the official manifest image and verifies its SHA-256 before
+upload. USB migration is needed once from an older `huge_app` image; after that,
+updates are Wi-Fi only.
 
 ## Geometry endpoint
 
@@ -64,13 +67,14 @@ POST /geometry?pixels=60&shape=strip  -> persist to NVS and reset the stream
 ```
 
 `POST` requires the same `X-AgentRing-Token` header as OTA. The app exposes this
-as **General → Connection → LEDs → Edit**; it sends the request and reads the
-result back.
+from a ring's row menu as **Edit LEDs…** (or the **LEDs** row when no ring has
+been paired yet); it sends the request and reads the result back.
 
 ## Release build and hosting
 
-The app downloads USB images from the official site. Build and publish both the
-normal app image and the full recovery image with a SHA-256 manifest:
+The app downloads the official images over Wi-Fi OTA (and the web flasher serves
+them to a blank board). Build and publish both the normal app image and the full
+recovery image with a SHA-256 manifest:
 
 ```sh
 node scripts/build-firmware.mjs --public-dir ../web/public/agentring/firmware

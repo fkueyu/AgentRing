@@ -10,26 +10,28 @@ the path from an agent event to the LEDs stays short and has one owner.
 
 | Component | Path | Responsibility |
 |---|---|---|
-| Core | `macos/AgentRingCore/` | State machine, v3 config, 72-byte frame renderer, tests |
-| Embedded service | `macos/Sources/AgentRing/EmbeddedService.swift` | HTTP 7801, TCP 7802, persistence, Bonjour, preview |
+| Core | `macos/AgentRingCore/` | State machine, v3 config, per-geometry frame renderer, firmware manifest/version, pairing helpers, tests |
+| Embedded service | `macos/Sources/AgentRing/EmbeddedService.swift` | HTTP 7801, TCP 7802, persistence, pairing store, Bonjour, preview |
 | macOS app | `macos/Sources/AgentRing/` | Menu-bar UI, preview, session list, display settings, ring health |
 | DSH plugin | `packages/dsh-plugin/` | Translate DeepSeek Harness events into `/ingest` events |
-| Hook shim | `scripts/agentring-hook.sh` | Forward Codex / Claude hook payloads to `/ingest` |
-| Firmware | `firmware/esp32/agentring_ring/` | Wi-Fi provisioning, mDNS, TCP frame stream, WS2812 output |
+| Hook shim | `scripts/agentring-hook.sh` | Forward Codex / Claude / WorkBuddy hook payloads to `/ingest` |
+| Firmware | `firmware/esp32/agentring_ring/` | Wi-Fi provisioning, mDNS, hello/pairing, TCP frame stream, WS2812 output |
 
-There is no external daemon, no `daemon/` directory and no launchd job.
+There is no external daemon and no `daemon/` directory. The repo ships an optional
+LaunchAgent installer (`scripts/install-app.mjs`, `npm run install:app`) for the
+direct-download build; the App Store build and a normal launch do not need it.
 
 ## Data flow
 
 ```text
 DSH plugin ── HTTP POST /ingest ──┐
-Codex/Claude hooks ── curl ───────┤
+Codex/Claude/WorkBuddy hooks ─────┤
                                   ▼
                     AgentRing.app (Swift)
                     RingStateStore → FrameRenderer
                           │              │
                           │              ├─→ in-app preview /frame
-                          │              └─→ TCP 7802 (72B @30fps) → ESP32-C3
+                          │              └─→ TCP 7802 (pixels×3 B @30fps) → ESP32-C3
                           └─→ /state, /config, /sources, /health
 ```
 
@@ -41,8 +43,8 @@ raw 8-bit RGB.
 
 ## State model
 
-`macos/AgentRingCore/Sources/AgentRingCore/RingStateStore.swift` exposes the
-daemon-compatible vocabulary:
+`macos/AgentRingCore/Sources/AgentRingCore/RingStateStore.swift` accepts one event
+vocabulary:
 
 ```text
 session-start | turn-start | thinking | tool-start | tool-end
@@ -51,15 +53,21 @@ waiting | turn-end | error | session-end | control
 
 A record is keyed by `source:sessionId` (falling back to cwd) and contains
 `source`, `sessionId`, `cwd`, `label`, `tool`, `state`, `since`, `updated` and
-`ended`. `snapshot()` applies the time-based transitions:
+`ended`. `tool-start` carries a `kind` or tool name; write/edit tools
+(`apply_patch`, `edit`, `write`, `patch`, `create_file`, `str_replace`,
+`multi_edit`, `insert`) map to `editing`, everything else to `tool`.
+`snapshot()` applies the time-based transitions and out-of-order guards:
 
-- `done` becomes `idle` after `doneHoldSeconds` (8 s default).
-- A working session (`thinking` / `tool` / `editing`) with no event for
+- `done` becomes `idle` after `doneHoldSeconds` (8 s default);
+- a `tool-start` / `tool-end` arriving within 45 s of a `done` does not pull the
+  session back to a running state, and a `turn-end` after `error` is ignored;
+- a working session (`thinking` / `tool` / `editing`) with no event for
   `staleMinutes` (10 min default) degrades to `idle`; `waiting` is exempt because
-  a permission prompt can legitimately wait for hours.
-- `session-end` keeps a finished record for a short grace period so the ring does
-  not flicker when a desktop agent closes its hook session every turn.
-- A heartbeat (`control`) only refreshes `updated`; it never creates or revives a
+  a permission prompt can legitimately wait for hours;
+- `session-end` keeps a finished record for a 3-minute grace period so the ring
+  does not flicker when a desktop agent closes its hook session every turn;
+- idle records with no update for 45 minutes are removed;
+- a heartbeat (`control`) only refreshes `updated`; it never creates or revives a
   session.
 
 Priority for the ring is `waiting > error > editing > tool > thinking > done > idle`.
@@ -67,7 +75,8 @@ Priority for the ring is `waiting > error > editing > tool > thinking > done > i
 ## Rendering
 
 `macos/AgentRingCore/Sources/AgentRingCore/FrameRenderer.swift` is pure: a
-snapshot + config + `now` goes in, a 72-byte RGB array comes out.
+snapshot + config + `now` + LED geometry goes in, a `pixels × 3` byte RGB array
+comes out.
 
 - **Layout**: `split` divides the ring between the top N sessions, `focus` shows
   the most urgent one, `rotate` cycles one at a time.
@@ -111,12 +120,15 @@ the ESP32 RMT peripheral.
   `min_spiffs` slot. Every build shares this path; a blank board or recovery
   uses the website's web flasher (ESP Web Tools, merged image).
 - `/ingest`, `/state`, `/config`, `/capabilities`, `/sources`, `/preview`,
-  `/frame`, `/health` and `/forget` endpoints. The firmware updater is an app
-  concern, not an HTTP route.
+  `/frame`, `/health`, `/forget`, `/demo`, `/rings`, `/pairing`,
+  `/pairing/open|close|accept`, `/rings/unpair|rename|identify` and the
+  `*/install` stub, which returns 501. The firmware updater is an app concern,
+  not an HTTP route.
 
-The service starts in `AppDelegate.applicationDidFinishLaunching`; there is no
-separate process to install, restart or supervise. The app's “Restart service”
-button stops and restarts the in-process servers.
+The HTTP server binds `127.0.0.1` explicitly and returns 403 to any non-loopback
+request. The service starts in `AppDelegate.applicationDidFinishLaunching`; there
+is no separate process to install, restart or supervise. The app's “Restart
+service” button stops and restarts the in-process servers.
 
 Security: HTTP is loopback-only; the TCP frame stream is LAN-visible so the ring
 can connect, and paired clients are verified with their pairing secret (the v1
@@ -143,8 +155,9 @@ generates and persists a `host_id` (UUID) on first launch. The Mac advertises
 - **Multiple rings and geometry**: one Mac can pair several rings; the 30 fps pump
   renders per client `(pixels, shape)` and distributes accordingly. Geometry lives
   in ring NVS and is edited through the ring's `POST /geometry`.
-- **Compatibility**: v1 rings keep receiving frames but are never claimed; the app
-  labels them “Legacy ring” and guides the OTA.
+- **Compatibility**: rings older than 0.10.0 send no v2 hello, keep receiving
+  frames and are never claimed; the stream server reports them as a legacy entry
+  named “Legacy ring” with an “Old firmware” tag, and the app guides the OTA.
 - **Reset**: “Forget” in the app prefers an online `POST /unpair`; offline it records
   `revoked` until the ring reconnects. The physical reset is three power cycles
   within ten seconds.
@@ -157,16 +170,20 @@ matrix) are in [Ring pairing protocol](pairing.md); tradeoffs in
 
 `SourceProbe` in `EmbeddedService.swift` is a small filesystem probe:
 
-- DeepSeek Harness: `~/.dsh` and a profile plugin directory.
+- DeepSeek Harness: `~/.dsh` exists and either `~/.dsh/profiles/*/package.json`
+  mentions `agentring` or `node_modules/@local/agentring-dsh` exists.
 - Codex: `~/.codex/hooks.json` contains an AgentRing hook.
 - Claude Code: `~/.claude/settings.json` contains an AgentRing hook.
-- WorkBuddy: `~/.workbuddy/settings.json` (desktop app) or `~/.codebuddy/settings.json` (CodeBuddy IDE) contains an AgentRing hook.
+- WorkBuddy: `~/.codebuddy` exists and `~/.codebuddy/settings.json` contains an
+  AgentRing hook. The installer also writes the desktop app's
+  `~/.workbuddy/settings.json`, but the probe only reads the CodeBuddy file.
 
 It reads files only; it never installs or edits anything. `GET /sources` is
-loopback-only because the payload contains local paths. Hook installation is a
-repo command (`npm run install:codex` / `install:claude` / `install:workbuddy`)
-while the in-app
-installer is being ported to Swift for the sandboxed App Store build.
+loopback-only because the payload contains local paths. The probe reports
+`installable: false` and no installer command; hook installation is a repo
+command (`npm run install:codex` / `install:claude` / `install:workbuddy`), and
+`POST /sources/<id>/install` answers 501 until an in-app installer is ported to
+Swift for the sandboxed App Store build.
 
 ## DSH plugin
 
@@ -175,10 +192,13 @@ HTTP events to `127.0.0.1:7801`:
 
 - `agent/created` → `session-start`
 - `agent/status` → `thinking` while running, `turn-end` when idle
-- `tools/pre-execute` / `tools/post-execute` → `tool-start` / `thinking`
-- `approval/request` → `waiting`, then `thinking` after the decision
-- `user-questions/request` → `waiting`, then `thinking` after the answer
-- `agent/error` → `error`
+- `tools/pre-execute` → `tool-start` with `tool: exec.name`; `tools/post-execute`
+  → `thinking`
+- `approval/request` → `waiting` (with `tool: req.toolName`), then `thinking`
+  after the decision
+- `user-questions/request` → `waiting` (with `tool: 'question'`), then `thinking`
+  after the answer
+- `agent/error` → `error` (with the message)
 - `agent/disposed` → `session-end`
 
 Every 30 seconds it reconciles `ctx.agents.list()` with `/state` and sends a
@@ -190,22 +210,27 @@ toggle the bundle off/on after editing `index.js`.
 
 `macos/Sources/AgentRing/` is a native SwiftUI menu-bar app:
 
-- `AgentRingApp.swift` — `MenuBarExtra`, settings window, app delegate (starts
-  the embedded service).
-- `AgentRingModel.swift` — polls `/state` every 1.5 s, `/health` every 3 s,
-  fetches `/capabilities` on connect, pushes config changes with a 350 ms debounce
-  and computes active/waiting/error counts.
+- `AgentRingApp.swift` — the settings `Window`, the app delegate and the status
+  item handoff; `StatusItemController.swift` owns the native `NSStatusItem` and
+  its menu.
+- `AgentRingModel.swift` — polls `/state` every 1.5 s, `/health` every 3 s
+  (1.5 s while the pairing window is open) and `/sources` every 10 s; fetches
+  `/capabilities` on connect, pushes config changes with a 350 ms debounce and
+  computes active/waiting/error counts.
 - `EmbeddedService.swift`, `HTTPServer.swift`, `FrameStreamServer.swift` — the
   in-process service described above.
 - `AgentRingSession.swift` — ephemeral URLSession with no cache/cookies.
-- `SettingsView.swift` — four-page sidebar shell (Preview, Lights, Sources,
+- `SettingsView.swift` — four-page sidebar shell (Preview, Lighting, Sources,
   General). Preview keeps the ring hero on top and the live session list below;
-  Lights keeps a live ring rail and splits its controls into display, standby,
+  Lighting keeps a live ring rail and splits its controls into display, standby,
   layout and states; Sources holds per-agent install/bridge status, the on-ring
-  toggle and the colour well.
-- `RingLayerView.swift` — preview renderer using `/frame` and 24 CALayers.
-- `Theme.swift` — state labels/symbols/colours and the menu-bar icon.
-- `MenuBarIcon.swift` — loads the build-generated template ring for the menu bar.
+  toggle and the colour well; General holds the ring list, firmware update,
+  preferences and the version footer.
+- `RingLayerView.swift` — preview renderer using `/frame` and one CALayer per
+  reported pixel.
+- `Theme.swift` — state labels, SF Symbols, state colours and source labels.
+- `MenuBarIcon.swift` — composes the template menu-bar image (ring glyph plus
+  active count, waiting hand and error triangle) from the build-generated ring.
 
 `ringConnected` is derived from `/health` stream counters, so “service is up”
 and “the physical ring is receiving frames” are separate states.
@@ -215,12 +240,14 @@ and “the physical ring is receiving frames” are separate states.
 `firmware/esp32/agentring_ring/` is an Arduino sketch for the ESP32-C3, split
 into `leds`, `portal_ui` and `ring_client` modules:
 
-- Loads Wi-Fi credentials from NVS; if none or a connection fails, starts a
-  SoftAP + captive portal at `192.168.4.1`.
+- Loads Wi-Fi credentials from NVS; with none it starts a SoftAP + captive portal
+  at `192.168.4.1`. With saved credentials it retries for up to 120 s before
+  falling back to the portal.
 - Resolves `_agentring._tcp` with mDNS and chooses a **same-subnet IPv4** (the
-  Mac may also expose bridge/Tailscale addresses).
-- Connects once to the app's raw TCP frame stream on port 7802 and reads 72-byte
-  frames continuously; there is no HTTP request per frame.
+  Mac may also expose bridge/Tailscale addresses); a paired ring only accepts the
+  Mac whose TXT `id` matches its `pair_host`, and tries the cached last IP first.
+- Connects once to the app's raw TCP frame stream on port 7802 and reads
+  `pixels × 3`-byte frames continuously; there is no HTTP request per frame.
 - Reconnects on a short read; an app restart or network drop cannot strand the
   ring.
 - Converts RGB → GRB and drives the strip through the ESP-IDF RMT peripheral.

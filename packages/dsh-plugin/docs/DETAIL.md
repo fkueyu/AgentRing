@@ -3,7 +3,7 @@
 [中文](DETAIL.zh.md) · [English](DETAIL.md)
 
 Reports the lifecycle of every live DeepSeek Harness agent to the AgentRing service so a
-24-LED WS2812B ring can show what the machine is doing at a glance.
+WS2812B ring (24 LEDs by default) can show what the machine is doing at a glance.
 
 ## What it reports
 
@@ -19,9 +19,10 @@ Reports the lifecycle of every live DeepSeek Harness agent to the AgentRing serv
 | `agent/error` | error | the turn or step failed; stays red until the next turn |
 | `agent/disposed` | — | the session closed and its arc is released |
 
-A heartbeat (`control`) is sent every 30 seconds for live agents so a long, quiet turn is
-not mistaken for a stale one, and so the service can reconcile after a restart. All events
-share one keep-alive HTTP connection, which also preserves their order.
+A heartbeat (`control`) is sent every 30 seconds (`AGENTRING_RECONCILE_MS`) for live
+agents so a long, quiet turn is not mistaken for a stale one, and so the service can
+reconcile after a restart. All events share one keep-alive HTTP connection, which also
+preserves their order.
 
 ### Waterfall interactions
 
@@ -60,5 +61,6 @@ therefore compares `ctx.agents.list()` with the service's `/state`:
 - Tool arguments and token streams are not sent; only the tool name and lifecycle state.
 - Events are fire-and-forget with a 400 ms timeout and no retry, so events emitted while the
   service is down are lost (reconciliation restores the session, not the missed detail).
+  The `/state` lookup uses a 500 ms timeout.
 - HTTP binds loopback; the read-only TCP frame stream on 7802 is LAN-visible so the
   ESP32 can connect. There is no authentication or TLS; use a trusted network.

@@ -9,12 +9,14 @@
 
 | 路径 | 内容 |
 |---|---|
-| `macos/AgentRingCore/` | Swift 6 状态机、配置、帧渲染与测试 |
+| `macos/AgentRingCore/` | Swift 6 状态机、配置、帧渲染、配对辅助与测试 |
 | `macos/Sources/AgentRing/` | SwiftUI App + 内嵌 HTTP/TCP 服务 |
+| `macos/AppStore/` | App Store 截图与元数据 |
 | `packages/dsh-plugin/` | DeepSeek Harness 宿主插件 |
 | `firmware/esp32/agentring_ring/` | ESP32-C3 Arduino sketch |
-| `scripts/` | hook shim 和可选的 Codex/Claude hook 安装器 |
-| `docs/` | 安装、使用、架构、配置、硬件、开发、决策 |
+| `hardware/` | 照片与可打印的 V5 外壳 |
+| `scripts/` | hook shim、Codex/Claude/WorkBuddy hook 安装器、版本/构建/安装脚本与配对端到端测试 |
+| `docs/` | 安装、使用、配对、架构、配置、硬件、开发、决策 |
 | `tools/` | 本地小工具（ASCII 灯环预览、PNG 渲染） |
 
 ## 需求
@@ -23,7 +25,9 @@
 - Xcode 27 / Swift 6 与 Xcode 命令行工具。
 - Python 3 + Pillow（`python3 -m pip install pillow`）用于 App 图标。
 - Arduino IDE 2.x + **esp32 by Espressif 3.x**（固件）。
-- Node.js 22+ 只用于 DSH 插件测试和可选 hook 安装器；AgentRing 运行时无 Node 依赖。
+- Node.js 22+ 只用于开发脚本（DSH 插件测试、hook 安装器、`install:app`、
+  `version:*`、`build:firmware`、`tools/ring-ascii.mjs`）；AgentRing 运行时无 Node
+  依赖。
 - DeepSeek Harness CLI（`dsh`）只在开发 DSH 插件时需要。
 
 ## 初始化
@@ -36,7 +40,8 @@ npm test                        # DSH 插件
 ./macos/build.sh                # 构建 dist/AgentRing.app
 ```
 
-App 启动即启动内嵌服务；没有独立 daemon 或 launchd 任务需要安装。
+App 启动即启动内嵌服务；没有独立 daemon 需要安装。`npm run install:app` 是直发构建
+可选的 LaunchAgent，正常开发不需要。
 
 ## 代码风格
 
@@ -49,13 +54,13 @@ App 启动即启动内嵌服务；没有独立 daemon 或 launchd 任务需要�
 
 ## 测试
 
-- Core：`swift test --package-path macos/AgentRingCore`（状态机、配置、渲染）。
-  每个状态/配置/渲染修复都加回归测试。
-- 插件：`npm test`。
+- Core：`swift test --package-path macos/AgentRingCore`（状态机、配置、渲染、几何、
+  配对核心）。每个状态/配置/渲染修复都加回归测试。
+- 插件：`npm test`；版本一致：`npm run version:check`。
 - App：`swift build -c release --package-path macos`、`./macos/build.sh`，手动过一遍
   **预览 / 灯光 / 来源 / 通用**。
 - 固件：
-  `arduino-cli compile --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=huge_app" firmware/esp32/agentring_ring`；
+  `arduino-cli compile --fqbn "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs" firmware/esp32/agentring_ring`；
   有硬件时烧录并看串口。CI 用 ESP32 core 3.3.12。
 - 服务冒烟：启动 App 后
   `curl -s http://127.0.0.1:7801/health` 和
@@ -72,17 +77,19 @@ Host 插件在进程内加载。改 `index.js` 后重启 DSH，或在 Plugins �
 
 ## Hook 安装器改动
 
-Codex 和 Claude 共用 `scripts/agentring-hook.sh`；安装器把它复制到
-`~/.agentring/hook.sh`，只合并自己的 hook 条目。先用 `--dry-run` 测试，再确认工具
-下一次会话出现在灯环上。内嵌服务**不**在 App 内运行安装器；不要给沙盒服务加
-`~/.codex` / `~/.claude` 写入路径。
+Codex、Claude Code 和 WorkBuddy 共用 `scripts/agentring-hook.sh`；安装器把它复制到
+`~/.agentring/hook.sh`，只合并自己的 hook 条目（`~/.codex/hooks.json`、
+`~/.claude/settings.json`、`~/.workbuddy/settings.json` + `~/.codebuddy/settings.json`）。
+先用 `--dry-run` 测试，再确认工具下一次会话出现在灯环上。内嵌服务**不**在 App 内运行
+安装器；不要给沙盒服务加这些工具配置的写入路径。
 
 ## App 与 core 改动
 
 - 纯逻辑放 `macos/AgentRingCore/`；App target 只负责 HTTP、UI 和持久化。
 - 新增配置字段时，更新 `RingConfig` 默认值/范围、Swift 测试、必要时
   `/capabilities`，以及两份 `docs/configuration`。
-- 新增动效/调色板时，更新 `FrameRenderer`、Swift 测试和 App fallback 目录。
+- 新增动效/调色板时，更新 `RingConfig`（允许集合与默认值）、`FrameRenderer`、Swift
+  测试，以及 `AgentRingModel.swift` 里 `/capabilities` 返回的 `Capabilities.fallback`。
 - 开 PR 前跑 `swift test` 和 Xcode 无签名构建：
 
 ```sh

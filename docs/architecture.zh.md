@@ -9,26 +9,28 @@ AgentRing 只做一件事：把本机 agent 活动变成清晰、克制的灯光
 
 | 组件 | 路径 | 职责 |
 |---|---|---|
-| Core | `macos/AgentRingCore/` | 状态机、v3 配置、72 字节帧渲染、测试 |
-| 内嵌服务 | `macos/Sources/AgentRing/EmbeddedService.swift` | HTTP 7801、TCP 7802、持久化、Bonjour、预览 |
+| Core | `macos/AgentRingCore/` | 状态机、v3 配置、按几何渲染的帧渲染器、固件清单/版本、配对辅助、测试 |
+| 内嵌服务 | `macos/Sources/AgentRing/EmbeddedService.swift` | HTTP 7801、TCP 7802、持久化、配对存储、Bonjour、预览 |
 | macOS App | `macos/Sources/AgentRing/` | 菜单栏 UI、预览、会话列表、显示设置、灯环状态 |
 | DSH 插件 | `packages/dsh-plugin/` | 把 DeepSeek Harness 事件转换为 `/ingest` 事件 |
-| Hook shim | `scripts/agentring-hook.sh` | 把 Codex / Claude hook 负载转发到 `/ingest` |
-| 固件 | `firmware/esp32/agentring_ring/` | Wi-Fi 配网、mDNS、TCP 帧流、WS2812 输出 |
+| Hook shim | `scripts/agentring-hook.sh` | 把 Codex / Claude / WorkBuddy hook 负载转发到 `/ingest` |
+| 固件 | `firmware/esp32/agentring_ring/` | Wi-Fi 配网、mDNS、hello/配对、TCP 帧流、WS2812 输出 |
 
-没有外部 daemon，没有 `daemon/` 目录，也没有 launchd 任务。
+没有外部 daemon，也没有 `daemon/` 目录。仓库提供可选的 LaunchAgent 安装器
+（`scripts/install-app.mjs`，`npm run install:app`），只用于直发构建；App Store 版和
+普通启动都不需要。
 
 ## 数据流
 
 ```text
 DSH 插件 ── HTTP POST /ingest ──┐
-Codex/Claude hooks ── curl ─────┤
+Codex/Claude/WorkBuddy hooks ───┤
                                 ▼
                     AgentRing.app (Swift)
                     RingStateStore → FrameRenderer
                           │              │
                           │              ├─→ App 内预览 /frame
-                          │              └─→ TCP 7802 (72B @30fps) → ESP32-C3
+                          │              └─→ TCP 7802 (颗数×3 B @30fps) → ESP32-C3
                           └─→ /state、/config、/sources、/health
 ```
 
@@ -38,8 +40,7 @@ App 是唯一渲染器。预览和固件读同一份 `FrameRenderer.render` 字�
 
 ## 状态模型
 
-`macos/AgentRingCore/Sources/AgentRingCore/RingStateStore.swift` 接受与旧 daemon
-相同的事件词汇：
+`macos/AgentRingCore/Sources/AgentRingCore/RingStateStore.swift` 接受一套事件词汇：
 
 ```text
 session-start | turn-start | thinking | tool-start | tool-end
@@ -47,12 +48,18 @@ waiting | turn-end | error | session-end | control
 ```
 
 记录按 `source:sessionId`（回退 cwd）索引，包含 `source`、`sessionId`、`cwd`、
-`label`、`tool`、`state`、`since`、`updated`、`ended`。`snapshot()` 应用时间转换：
+`label`、`tool`、`state`、`since`、`updated`、`ended`。`tool-start` 带 `kind` 或工具名；
+写入/编辑类工具（`apply_patch`、`edit`、`write`、`patch`、`create_file`、
+`str_replace`、`multi_edit`、`insert`）映射为 `editing`，其余为 `tool`。
+`snapshot()` 应用时间转换和乱序保护：
 
-- `done` 在 `doneHoldSeconds`（默认 8 秒）后变 `idle`。
+- `done` 在 `doneHoldSeconds`（默认 8 秒）后变 `idle`；
+- `done` 之后 45 秒内到达的 `tool-start` / `tool-end` 不会把会话拉回运行状态；
+  `error` 之后的 `turn-end` 被忽略；
 - 工作状态（`thinking` / `tool` / `editing`）超过 `staleMinutes`（默认 10 分钟）
-  没有事件就降为 `idle`；`waiting` 豁免，因为审批可能等很久。
-- `session-end` 保留一小段宽限，避免桌面 agent 每轮关闭 hook session 时灯环闪烁。
+  没有事件就降为 `idle`；`waiting` 豁免，因为审批可能等很久；
+- `session-end` 保留 3 分钟宽限，避免桌面 agent 每轮关闭 hook session 时灯环闪烁；
+- `idle` 记录 45 分钟没有更新会被删除；
 - 心跳（`control`）只刷新 `updated`，不会创建或复活会话。
 
 灯环优先级：`waiting > error > editing > tool > thinking > done > idle`。
@@ -60,7 +67,7 @@ waiting | turn-end | error | session-end | control
 ## 渲染
 
 `macos/AgentRingCore/Sources/AgentRingCore/FrameRenderer.swift` 是纯函数：
-snapshot + config + `now` 进，72 字节 RGB 出。
+snapshot + config + `now` + 灯珠几何进，`颗数 × 3` 字节 RGB 出。
 
 - **布局**：`split` 按会话分环，`focus` 只显示最紧急的一个，`rotate` 轮流显示。
 - **动效**：`pulse`、`breathe`、`solid`、`comet`（巡游）、`blink`、`flash`、
@@ -92,8 +99,11 @@ snapshot + config + `now` 进，72 字节 RGB 出。
   Wi-Fi OTA 写入灯环的 `min_spiffs` 备用槽。所有构建共用这一条路径；空白板与救砖用
   官网网页刷写器（ESP Web Tools，整片 merged 镜像）。
 - `/ingest`、`/state`、`/config`、`/capabilities`、`/sources`、`/preview`、
-  `/frame`、`/health`、`/forget`。
+  `/frame`、`/health`、`/forget`、`/demo`、`/rings`、`/pairing`、
+  `/pairing/open|close|accept`、`/rings/unpair|rename|identify`，以及返回 501 的
+  `*/install` 占位。
 
+HTTP 服务显式绑定 `127.0.0.1`，对任何非 loopback 请求返回 403。
 服务在 `AppDelegate.applicationDidFinishLaunching` 启动；没有独立进程需要安装、
 重启或监管。App 的“重启服务”按钮只是停再启进程内服务。
 
@@ -114,7 +124,8 @@ snapshot + config + `now` 进，72 字节 RGB 出。
   Mac 校验通过才回 `ok` 并推帧。`/health` 的 `rings[]` 是多环的唯一数据源。
 - **多环与几何**：一台 Mac 可配多个灯环，30 fps 泵按每个客户端 hello 的
   `(pixels, shape)` 渲染并分发；几何以灯环 NVS 为准，编辑走灯环 `POST /geometry`。
-- **兼容**：v1 灯环仍能收帧但不被认领，App 标为“旧灯环”并引导 OTA。
+- **兼容**：0.10.0 之前的灯环不发 v2 hello，仍能收帧但不被认领；流服务把它上报为
+  名称为“旧灯环”的 legacy 条目，带“旧固件”标签，App 引导 OTA。
 - **重置**：App 内“忘记”优先在线 `POST /unpair`，离线则记 `revoked` 等灯环下次连接；
   物理重置是 10 秒内连续断电重插 3 次。
 
@@ -125,14 +136,18 @@ snapshot + config + `now` 进，72 字节 RGB 出。
 
 `EmbeddedService.swift` 里的 `SourceProbe` 只读文件：
 
-- DeepSeek Harness：`~/.dsh` 和 profile 插件目录。
+- DeepSeek Harness：`~/.dsh` 存在，且 `~/.dsh/profiles/*/package.json` 提到
+  `agentring`，或 `node_modules/@local/agentring-dsh` 存在。
 - Codex：`~/.codex/hooks.json` 含 AgentRing hook。
 - Claude Code：`~/.claude/settings.json` 含 AgentRing hook。
-- WorkBuddy：`~/.workbuddy/settings.json`（桌面端）或 `~/.codebuddy/settings.json`（CodeBuddy IDE）含 AgentRing hook。
+- WorkBuddy：`~/.codebuddy` 存在且 `~/.codebuddy/settings.json` 含 AgentRing hook；
+  安装器同时写入桌面端的 `~/.workbuddy/settings.json`，但探测只读 CodeBuddy 那个文件。
 
-只读，不安装、不修改。`GET /sources` 仅 loopback，因为包含本地路径。hook 安装目前是
-仓库命令（`npm run install:codex` / `install:claude` / `install:workbuddy`）；App 内一键安装会在
-App Store 沙盒版本里用 Swift 重做。
+只读，不安装、不修改。`GET /sources` 仅 loopback，因为包含本地路径。探测返回
+`installable: false` 且没有安装命令；hook 安装目前是仓库命令
+（`npm run install:codex` / `install:claude` / `install:workbuddy`），
+`POST /sources/<id>/install` 返回 501，等 App Store 沙盒版本把 App 内安装器用 Swift
+重做后再启用。
 
 ## DSH 插件
 
@@ -140,10 +155,11 @@ App Store 沙盒版本里用 Swift 重做。
 
 - `agent/created` → `session-start`
 - `agent/status` → 运行中 `thinking`，空闲 `turn-end`
-- `tools/pre-execute` / `tools/post-execute` → `tool-start` / `thinking`
-- `approval/request` → `waiting`，决定后 `thinking`
-- `user-questions/request` → `waiting`，回答后 `thinking`
-- `agent/error` → `error`
+- `tools/pre-execute` → `tool-start`（带 `tool: exec.name`）；`tools/post-execute` →
+  `thinking`
+- `approval/request` → `waiting`（带 `tool: req.toolName`），决定后 `thinking`
+- `user-questions/request` → `waiting`（带 `tool: 'question'`），回答后 `thinking`
+- `agent/error` → `error`（带 message）
 - `agent/disposed` → `session-end`
 
 每 30 秒用 `ctx.agents.list()` 和 `/state` 对账，并为已知会话发心跳。一个 keep-alive
@@ -154,15 +170,18 @@ DSH 或关开 bundle。
 
 `macos/Sources/AgentRing/` 是原生 SwiftUI 菜单栏 App：
 
-- `AgentRingApp.swift` — `MenuBarExtra`、设置窗口、AppDelegate（启动内嵌服务）。
-- `AgentRingModel.swift` — 每 1.5 s 轮询 `/state`、每 3 s 轮询 `/health`，连接时
-  取 `/capabilities`，配置改动 350 ms 防抖推送，计算活跃/等待/报错数。
+- `AgentRingApp.swift` — 设置 `Window`、AppDelegate 与状态栏衔接；
+  `StatusItemController.swift` 负责原生 `NSStatusItem` 及其菜单。
+- `AgentRingModel.swift` — 每 1.5 s 轮询 `/state`、每 3 s 轮询 `/health`（配对窗口
+  打开时 1.5 s）、每 10 s 轮询 `/sources`；连接时取 `/capabilities`，配置改动 350 ms
+  防抖推送，计算活跃/等待/报错数。
 - `EmbeddedService.swift`、`HTTPServer.swift`、`FrameStreamServer.swift` — 上述
   进程内服务。
 - `AgentRingSession.swift` — 无缓存/无 cookie 的 ephemeral URLSession。
 - `SettingsView.swift` — 四页侧边栏（预览、灯光、来源、通用）。
-- `RingLayerView.swift` — 用 `/frame` 和 24 个 CALayer 的预览渲染。
-- `Theme.swift`、`MenuBarIcon.swift` — 状态标签/图标和菜单栏模板图。
+- `RingLayerView.swift` — 用 `/frame` 和每个上报灯珠一个 CALayer 的预览渲染。
+- `Theme.swift` — 状态标签、SF Symbols、状态色与来源标签。
+- `MenuBarIcon.swift` — 把构建生成的灯环模板图与活跃数、举手、警告图标合成菜单栏图。
 
 `ringConnected` 来自 `/health` 的流计数，所以“服务在线”和“灯环正在收帧”是两个状态。
 
@@ -171,9 +190,11 @@ DSH 或关开 bundle。
 `firmware/esp32/agentring_ring/` 是 ESP32-C3 Arduino sketch，拆成 `leds`、
 `portal_ui`、`ring_client`：
 
-- 从 NVS 读 Wi-Fi；没有或连接失败时启动 SoftAP + captive portal（`192.168.4.1`）。
-- 用 mDNS 解析 `_agentring._tcp`，选择**同子网 IPv4**（Mac 可能还有桥接/Tailscale）。
-- 连接 App 的 TCP 帧流 7802，持续读 72 字节；不是每帧一个 HTTP 请求。
+- 从 NVS 读 Wi-Fi；没有凭据时启动 SoftAP + captive portal（`192.168.4.1`）；有凭据但
+  连不上时会重试最多 120 秒才回退到 portal。
+- 用 mDNS 解析 `_agentring._tcp`，选择**同子网 IPv4**（Mac 可能还有桥接/Tailscale）；
+  已配对灯环只接受 TXT `id` 等于自己 `pair_host` 的 Mac，并优先尝试缓存的上次 IP。
+- 连接 App 的 TCP 帧流 7802，持续读 `颗数 × 3` 字节；不是每帧一个 HTTP 请求。
 - 短读就重连；App 重启或网络掉线不会让灯环卡死。
 - RGB → GRB，走 ESP-IDF RMT。
 - Wi-Fi 或服务不可用时显示暗色离线图案。

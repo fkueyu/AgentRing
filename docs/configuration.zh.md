@@ -9,12 +9,16 @@
 |---|---|
 | `config.json` | v3 显示/布局/动效/来源配置 |
 | `state.json` | 上次会话快照，服务重启后恢复 |
-| `hook.sh` / `hook.log` | Codex/Claude 共享 hook shim 与简短日志 |
+| `rings.json` | 已配对灯环、密钥和吊销列表 |
+| `identity.json` | 这台 Mac 的 `hostId`（UUID v4） |
+| `hook.sh` / `hook.log` | Codex/Claude/WorkBuddy 共享 hook shim 与简短日志 |
 
 ## 配置分组
 
-`POST /config` 接受部分 v3 对象；服务负责清洗并写入合并结果。App 每次编辑都发完整
-对象；每个字段都按普通值处理，没有“主题”会静默改写其他字段。
+`POST /config`（以及 `PATCH /config`）接受一个 v3 对象。缺失字段会回退到**默认值**，
+而不是当前值，所以调用方必须发送完整对象——macOS App 就是这么做的。服务清洗结果、
+原子写入，并把清洗后的配置作为响应返回。每个字段都按普通值处理，没有“主题”会
+静默改写其他字段。
 
 ### 显示
 
@@ -31,7 +35,7 @@
 | `currentLimitMa` | 300–2000 | 900 | 估算电流超限时整帧缩放 |
 | `nightMode.enabled` | boolean | false | |
 | `nightMode.startMinute` / `endMinute` | 0–1439 | 23:00–07:00 | 一天中的分钟 |
-| `nightMode.brightness` | 0.02–0.5 | 0.08 | 夜间窗口内的亮度上限 |
+| `nightMode.brightness` | 0.02–0.5 | 0.08 | 夜间窗口内的亮度上限；App 滑杆范围是 0.02–0.40 |
 
 ### 布局
 
@@ -58,7 +62,7 @@
 | `staleMinutes` | 2–60 | 10 |
 
 `comet` 显示为巡游，`patches` 显示为雨滴；`flash` 和 `blink` 都是闪烁；`solid`
-只保留给完成/报错。某个状态不允许的动效会回退到该状态当前默认值。
+（常亮）只保留给完成/报错。不在该状态允许范围内的动效会回退到该状态的默认值。
 
 ### 调色板
 
@@ -84,8 +88,10 @@
 
 ### 迁移
 
-当前配置版本是 3。内嵌服务读取已有的 v3 `config.json`；v1/v2 迁移尚未进入
-当前 App Store 构建。移动旧配置前先备份 `~/.agentring/config.json`。
+当前配置版本是 3。内嵌服务读取已有的 v3 `config.json`，没有 v1/v2 迁移代码：缺失
+字段回退默认值，未知键会在下次写入时被丢弃。唯一仍被识别的旧值是
+`standby: "rainbow"`，清洗时会变成 `standby: "orbit"` 加
+`standbyPalette: "rainbow"`。移动旧配置前先备份 `~/.agentring/config.json`。
 
 ## 来源检测
 
@@ -97,14 +103,15 @@
 | `dsh` | `~/.dsh` 存在 | `~/.dsh/profiles/<name>/package.json` 或 `node_modules/@local/agentring-dsh` 存在 |
 | `codex` | `~/.codex` 存在 | `~/.codex/hooks.json` 含 `agentring` |
 | `claude` | `~/.claude` 存在 | `~/.claude/settings.json` 含 `agentring` |
-| `workbuddy` | `~/.codebuddy` 存在 | `~/.codebuddy/settings.json` 含 `agentring`；安装器同时写入桌面端的 `~/.workbuddy/settings.json` |
+| `workbuddy` | `~/.codebuddy` 存在 | `~/.codebuddy/settings.json` 含 `agentring`；安装器同时写入桌面端的 `~/.workbuddy/settings.json`，但探测不读这个文件 |
 
-`bridge.state` 为 `installed` 或 `missing`。内嵌探测返回 `installable: false`；
-hook 安装使用仓库命令（`npm run install:codex` / `npm run install:claude` /
-`npm run install:workbuddy`），
-`POST /sources/<id>/install` 在当前构建返回 `501`。页面仍显示检测结果、来源开关
-和颜色。以后新增 agent 只需在 `macos/Sources/AgentRing/EmbeddedService.swift`
-加一个探测。
+`bridge.state` 为 `installed` 或 `missing`（页面也能显示 `disabled`、`mismatch`、
+`manual`，但当前探测不会产出这些值）。内嵌探测返回 `installable: false` 且没有
+`command`；hook 安装使用仓库命令（`npm run install:codex` / `npm run install:claude` /
+`npm run install:workbuddy`），`POST /sources/<id>/install` 在当前构建返回 `501`。
+页面仍显示检测结果、来源开关和颜色。以后新增 agent 需要在
+`macos/Sources/AgentRing/EmbeddedService.swift` 加一个探测，并在 `SourcesTab.knownIDs`
+和 `RingConfig` 的默认 `sources` 里登记。
 
 ## 动效预览
 
@@ -119,41 +126,43 @@ hook 安装使用仓库命令（`npm run install:codex` / `npm run install:claud
 |---|---|---|
 | GET | `/state` | 会话、活跃数、时间戳；`?config=1` 带配置 |
 | GET | `/config` | 完整 v3 配置 |
-| GET | `/capabilities` | 动效/调色板 ID、标签、色板、默认值 |
+| GET | `/capabilities` | 动效/调色板 ID、标签、色板、默认值（`version: 2`） |
 | GET | `/sources` | 每个 agent 的安装/接入状态；仅 loopback |
 | POST | `/sources/<id>/install` | 当前构建返回 501；hook 从仓库安装 |
-| POST | `/config` | 部分/完整 v3 更新；清洗并持久化 |
+| POST, PATCH | `/config` | 完整 v3 对象；清洗、持久化并回显 |
 | POST | `/config/reset` | 恢复服务默认值 |
 | POST | `/ingest` | 统一事件：`{source, event, session_id, cwd, tool, kind, message}` |
-| POST | `/ingest?source=codex` | 原始 Codex/Claude hook 负载；服务负责映射 |
+| POST | `/ingest?source=codex` | 原始 Codex/Claude/WorkBuddy hook 负载；服务负责映射 |
 | POST | `/forget` | 删除一个会话（`{sessionId}`）或全部（`{all:true}`） |
 | POST | `/demo` | `{enabled:true}` 切换为 3 个合成会话，供演示/审核；`{enabled:false}` 恢复实时状态 |
-| GET | `/frame` | 72 字节 = 24 × RGB（App 预览） |
-| GET | `/preview?state=&effect=` | 一次性 72 字节合成帧；仅 loopback |
-| POST | `/preview` | 把 `{state, effect, ttlMs}` 镜像到灯环直到 TTL 过期；仅 loopback |
-| DELETE | `/preview` | 撤销预览，恢复实时帧；仅 loopback |
-| GET | `/rings` | 已配对灯环列表（含 legacy 条目） |
-| GET | `/pairing` | 配对窗口状态与候选灯环 |
-| POST | `/pairing/open` | `{seconds}` 打开配对窗口（30–600 秒，默认 120） |
+| GET | `/frame` | 最新帧：`颗数 × 3` 字节 RGB（`content-length: 颗数*3`，24 颗灯珠时 72 字节） |
+| GET | `/preview?state=&effect=` | 一次性 `颗数 × 3` 字节合成帧；状态/动效未知返回 400；仅 loopback |
+| POST | `/preview` | 把 `{state, effect, ttlMs}` 镜像到灯环直到 TTL 过期，返回 `{ok, state, effect, expiresAt}`；仅 loopback |
+| DELETE | `/preview` | 撤销预览，恢复实时帧（204）；仅 loopback |
+| OPTIONS | 任意 | 预检，返回 204 |
+| GET | `/rings` | `{rings, hostId}`；rings 含已配对和 legacy 条目 |
+| GET | `/pairing` | `{open, until, candidates[]}` |
+| POST | `/pairing/open` | `{seconds}` 打开配对窗口（30–600 秒，默认 120）；返回配对数据 |
 | POST | `/pairing/close` | 关闭窗口，拒绝未完成的候选 |
-| POST | `/pairing/accept` | `{id,name}` 配对选中候选；等灯环确认后写入 `rings.json` |
-| POST | `/rings/unpair` | `{id}` 忘记灯环：在线先调灯环 `/unpair`，离线记 `revoked` |
-| POST | `/rings/rename` | `{id,name}` 重命名 |
-| POST | `/rings/identify` | `{id}` 让灯环闪 5 次 |
+| POST | `/pairing/accept` | `{id,name}` 配对选中候选；等灯环确认后写入 `rings.json`；失败返回 400/503 |
+| POST | `/rings/unpair` | `{id}` 忘记灯环：在线先调灯环 `/unpair`，离线记 `revoked`；返回 `{ok, removed, ringReachable}` |
+| POST | `/rings/rename` | `{id,name}` 重命名；返回 `{ok, ring:{id,name,pixels,shape}}` |
+| POST | `/rings/identify` | `{id}` 让灯环闪 5 次；灯环不在线返回 400 |
 | GET | `/health` | 存活、service 版本、会话数、帧/流计数、`hostId`/`hostName`/`pairing`/`rings[]`、当前 preview |
-| TCP | `:7802` | 原始帧流：每 33 ms 一帧 72 字节，长连接 |
-| HTTP | 灯环 `:8080` | 固件 OTA（`POST /ota` + `X-AgentRing-Token`，`GET /version`）、`GET /pair`、`POST /identify`、`POST /unpair`；仅 Wi-Fi/局域网 |
+| TCP | `:7802` | 原始帧流：每帧 `颗数 × 3` 字节，约 30 fps，长连接 |
+| HTTP | 灯环 `:8080` | `GET /version`、`GET /pair`、`GET /geometry`、需 token 的 `POST /geometry`、`POST /ota`、`POST /identify`、`POST /unpair`（`X-AgentRing-Token`）；仅 Wi-Fi/局域网 |
 
 `/capabilities` 返回 `{version: 2, standby, accents, standbyPalettes, effects}`。
 `accents` / `standbyPalettes` 是 option 列表，`kind` 为 `state`、`source`、`mono`、
 `ramp` 或 `hue`。
 
-`/health` 还包含 `version`、`preview`、`frames`、`lanFrames`、`lanLastFrameAt`、
-`lanLastFrameFrom`、`lastFrameAt`、`lastFrameFrom`、`hostId`、`hostName`、
-`pairing:{open,until}`、`rings[]`（元素含 `id,name,pixels,shape,connected,ip,
-lastFrameAt,lastSeen,legacy`），以及 `streamClients`、`streamFrames`、
-`streamLastFrameAt`、`streamLastFrameFrom`。App 用 stream 计数判断灯环在线，
-用 `rings[]` 判断每个环的归属与在线。
+`/health` 还包含 `ok`、`version`、`sessions`、`demo`、`port`、`pixels`、`shape`、
+`preview`、`frames`、`lanFrames`、`lanLastFrameAt`、`lanLastFrameFrom`、
+`lastFrameAt`、`lastFrameFrom`、`hostId`、`hostName`、`pairing:{open, until,
+candidates[]}`、`rings[]`（元素含 `id,name,pixels,shape,connected,ip,lastFrameAt,
+lastSeen,legacy`），以及 `streamClients`、`streamFrames`、`streamLastFrameAt`、
+`streamLastFrameFrom`。`lan*` 计数恒为 `0` / `""`（为兼容保留）；实际生效的是 stream
+计数。App 用 stream 计数判断灯环在线，用 `rings[]` 判断每个环的归属与在线。
 
 HTTP 绑定 `127.0.0.1:7801`（仅 loopback）；TCP 帧流绑定 `0.0.0.0:7802`，供局域网
 灯环连接。没有鉴权或 TLS，见 [SECURITY.md](../SECURITY.md)。
@@ -165,8 +174,10 @@ HTTP 绑定 `127.0.0.1:7801`（仅 loopback）；TCP 帧流绑定 `0.0.0.0:7802`
   `revoked` 里保留 7 天；都原子写入。格式见 [配对协议](pairing.zh.md#3-持久化)。
 - 配置在 `POST /config` 和 reset 时原子写入。
 - 会话在事件后 400 ms 序列化到 `state.json`；心跳不会每个 tick 都写盘。重启后恢复。
-- 服务在 App 进程内，没有 daemon 日志、launchd 任务或独立进程。
-- `/state`、`/config`、`/sources`、preview 仅 loopback；TCP 流只读且局域网可见。
+- 服务在 App 进程内，没有 daemon 日志或需要守护的独立进程。（`npm run install:app`
+  可以为直发构建注册可选的 LaunchAgent；App Store 版不使用。）
+- 所有 `7801` 路由（包括 `/state`、`/config`、`/sources`、`/frame`、`/health`、preview
+  和配对接口）都仅限 loopback；`7802` 的 TCP 流只读且局域网可见。
 
 ## 调校说明
 

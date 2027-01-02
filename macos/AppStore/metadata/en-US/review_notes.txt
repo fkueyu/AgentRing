@@ -6,7 +6,7 @@ To review the complete interface without hardware:
 3. Enable Demo mode. Preview shows three synthetic sessions; Lighting shows the live ring preview and the menu bar updates.
 
 App Sandbox entitlements: com.apple.security.network.server is required and actively used.
-• Inbound TCP 7802 from the ring. The ESP32-C3 ring is the hardware this app drives. After pairing on the same Wi-Fi it finds the Mac through Bonjour (_agentring._tcp) and opens a TCP connection to the app, then keeps reading the RGB frame the app renders — 72 bytes on the default 24-LED ring, 3 bytes per LED up to 300 (≈30 fps). The frame path is inbound only — the app does not dial the ring for frames — so only the server entitlement makes it possible; without it the ring receives no frames. (The app→ring connections are the optional firmware upload and the geometry edit on the ring's HTTP port 8080; both are outbound and use network.client.)
+• Inbound TCP 7802 from the ring. The ESP32-C3 ring is the hardware this app drives. After pairing on the same Wi-Fi it finds the Mac through Bonjour (_agentring._tcp) and opens a TCP connection to the app, then keeps reading the RGB frame the app renders — 72 bytes on the default 24-LED ring, 3 bytes per LED up to 300 (≈30 fps). The frame path is inbound only — the app does not dial the ring for frames — so only the server entitlement makes it possible; without it the ring receives no frames. (The app→ring connections are the optional firmware upload, geometry edit, identify and forget on the ring's HTTP port 8080; all are outbound and use network.client.)
 • Inbound HTTP on 127.0.0.1:7801. The embedded service is queried by the app's own UI (GET /state, /health and /frame drive the preview, menu bar and diagnostics), and by user-installed CLI hooks and local adapters that POST /ingest to report agent activity. The listener binds to 127.0.0.1 explicitly and rejects any non-loopback request.
 The submitted Info.plist declares NSLocalNetworkUsageDescription and NSBonjourServices (_agentring._tcp) for exactly this connection.
 
@@ -18,8 +18,8 @@ Verify in the submitted build:
 3. lsof -nP -iTCP:7801 -sTCP:LISTEN (binds 127.0.0.1 only) and lsof -nP -iTCP:7802 -sTCP:LISTEN (the ring stream)
 4. dns-sd -B _agentring._tcp shows the Bonjour service the ring uses to find the app.
 
-If the entitlement is removed, both listeners fail to bind, General shows “Service not running”, and neither the physical ring nor the hook integrations work. There is no separate server feature that could be dropped.
+If the entitlement is removed, both listeners fail to bind, General shows “Service offline”, and neither the physical ring nor the hook integrations work. There is no separate server feature that could be dropped.
 
 The app contains no serial-port or USB flashing code and declares no USB entitlement. Firmware updates are Wi-Fi OTA only; a blank board or recovery is handled by the web flasher on https://ainx.ink/agentring/flash/.
 
-Agent integrations (Codex, DeepSeek Harness, Claude Code) are installed by the user outside the App Store sandbox. The Sources page links to the setup guide and never writes those tools’ configuration files. No user data is collected.
+Agent integrations (Codex, Claude Code, DeepSeek Harness, WorkBuddy) are installed by the user outside the App Store sandbox. The Sources page links to the setup guide and never writes those tools’ configuration files. No user data is collected.

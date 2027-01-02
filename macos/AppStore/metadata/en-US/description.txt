@@ -1,20 +1,20 @@
 AgentRing is a quiet, native status light for the AI agents running on your Mac.
 
-It turns the live activity of Codex, DeepSeek Harness and Claude Code into a 24-LED ring and a menu-bar app that stays out of the way. Waiting, error, editing, running-tool, thinking, done and idle each get a distinct colour and motion, so you can glance at the ring instead of switching windows.
+It turns the live activity of Codex, Claude Code, DeepSeek Harness and WorkBuddy into a WS2812B LED ring (24 LEDs by default, 1–300 configurable) and a menu-bar app that stays out of the way. Waiting, error, editing, running-tool, thinking, done and idle each get a distinct colour and motion, so you can glance at the ring instead of switching windows.
 
 FEATURES
 
 • Live status ring — see which agent needs attention at a glance.
-• One frame, one truth — the app preview and the physical ring receive the same 72-byte frame.
+• One frame, one truth — the app preview and the physical ring receive the same frame, 3 bytes per LED (72 bytes on the default 24-LED ring).
 • Lighting studio — brightness, gamma, power protection, night mode, standby, layout and per-state effects, with a live preview.
 • Demo mode — explore the full interface with three synthetic sessions when no agent or ring is available.
 • Local-first — no account, no cloud, no analytics, no advertising.
-• Firmware updates — compatible ESP32-C3 rings update over Wi-Fi with a verified image.
+• Firmware updates — compatible ESP32-C3 rings check for a newer image and update over Wi-Fi with SHA-256 verification and byte-level progress.
 • Bilingual — switch between English and Simplified Chinese at any time.
 
 HARDWARE
 
-AgentRing is designed for an open-source ESP32-C3 board driving a 24 × WS2812B ring. The hardware is optional for trying Demo mode, and is not sold inside the app. Agent integrations and the physical ring are set up outside the App Store sandbox; the app links to the setup guide.
+AgentRing is designed for an open-source ESP32-C3 board driving a WS2812B ring or strip (24 LEDs by default, 1–300 configurable). The hardware is optional for trying Demo mode, and is not sold inside the app. Agent integrations and the physical ring are set up outside the App Store sandbox; the app links to the setup guide.
 
 PRIVACY
 

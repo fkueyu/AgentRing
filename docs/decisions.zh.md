@@ -10,7 +10,8 @@
 **状态：**已接受，2026-11-24。
 
 即使预览窗口关闭，App 也需要菜单栏计数。目前它每 1.5 s 轮询 `/state`、每 3 s 轮询
-`/health`；预览只在可见时以 30 fps 拉取 `/frame`。
+`/health`（配对窗口打开时 1.5 s）、每 10 s 轮询 `/sources`；预览只在可见时以 30 fps
+拉取 `/frame`。
 
 | 方案 | 取舍 |
 |---|---|
@@ -26,37 +27,43 @@
 
 **状态：**已接受，2026-11-24。
 
-`renderFrame` 是唯一的视觉契约：App 预览通过 `/frame` 读取，ESP32 通过 TCP 帧流读取
-同样的 72 字节。动效 ID、标签和默认值都在 `macos/AgentRingCore/Sources/AgentRingCore/RingConfig.swift`；App 从
-`GET /capabilities` 拉取，不再维护第二份选择器/标签表。
+`FrameRenderer.render` 是唯一的视觉契约：App 预览通过 `/frame` 读取，ESP32 通过 TCP
+帧流读取同样的 `颗数 × 3` 字节。每个状态允许的动效集合与默认值在
+`macos/AgentRingCore/Sources/AgentRingCore/RingConfig.swift`；选项标签、说明、色板
+和待机默认值在 `macos/Sources/AgentRing/AgentRingModel.swift` 的
+`Capabilities.fallback`，由服务通过 `GET /capabilities` 返回。App 解码该响应，不再
+维护第二份选择器/标签表。
 
-**取舍：**App 保留少量离线兜底，本地服务下线时设置仍能渲染；离线时新增动效没有意义。
-渲染器的 switch 仍需为每个动效写一条分支，但配置校验和 UI 选项来自同一份目录。
+**取舍：**App 自己也保留 `Capabilities.fallback` 作为离线兜底，本地服务下线时设置仍能
+渲染；新增动效需要同时改 `RingConfig` 和这份兜底。渲染器的 switch 仍需为每个动效写
+一条分支，但配置校验和 UI 选项来自同一份目录。
 
 ## ADR-004: 控制面只监听 loopback
 
 **状态：**已接受，2026-11-24。
 
-局域网只能访问 `/frame`、`/health` 和只读的 7802 帧流（ESP32 需要它们）。预览、
-`/state`、`/config`、`/config/reset` 和所有写操作只接受 loopback。`/state` 含
-当前工作目录（cwd）路径，暴露到局域网既有隐私问题，也平白多出攻击面。
+7801 上的全部 HTTP 路由（包括 `/state`、`/config`、`/config/reset`、`/sources`、
+`/frame`、`/health`、`/preview` 和所有写操作）都绑定 `127.0.0.1`，对非 loopback 请求
+返回 403。局域网只能访问 7802 上的只读 TCP 帧流，因为这是 ESP32 唯一需要的东西。
+`/state` 含当前工作目录（cwd）路径，暴露到局域网既有隐私问题，也平白多出攻击面。
 
-脱敏的 `/public/state`，而不是开放现有接口。
+以后如果确实需要局域网预览，请新增只读、脱敏的 `/public/state`，而不是开放现有接口。
 
 ## ADR-005: 用持久原始 TCP 连接推送帧
 
 **状态：**已接受，2026-11-24。
 
 灯环只需要一路只读的视觉数据。与其每帧发一次 HTTP 请求，本地服务监听 TCP 7802，每个
-33 ms tick 向所有已连接客户端写一帧 72 字节。固件保持一个 `WiFiClient` 打开，按
-72 字节整帧读取；短读会断开 socket，触发重新解析/重连。渲染器和预览仍在本地服务里，
-所以 `/frame` 和帧流共享同一份 `renderFrame` 结果。
+33 ms tick 向所有已连接客户端写一帧 `颗数 × 3` 字节（默认 24 颗灯环即 72 字节）。固件
+保持一个 `WiFiClient` 打开，按 `颗数 × 3` 字节整帧读取；短读会断开 socket，触发重新
+解析/重连。渲染器和预览仍在本地服务里，所以 `/frame` 和帧流共享同一份
+`FrameRenderer.render` 结果。
 
 **实测：**帧流约 29–30 fps，HTTP 轮询约 22–23 fps。
 
-**稳健性：**固件保留 2 s 的帧流读超时（系统负载可能短暂拖住 Node 定时器），并按
-`FRAME_INTERVAL_MS` 控制 LED 刷新节奏；缓冲区里的旧帧会被丢弃，只保留最新一帧。本地
-帧流客户端不计入 `/health` 的局域网计数。
+**稳健性：**固件保留 2 s 的帧流读超时（系统负载或 App Nap 可能短暂拖住 App 的 33 ms
+帧泵），并按 `FRAME_INTERVAL_MS` 控制 LED 刷新节奏；缓冲区里的旧帧会被丢弃，只保留
+最新一帧。本地帧流客户端不计入流服务的局域网计数。
 
 **取舍：**防火墙要再放行一个局域网端口；协议没有逐帧纠错（TCP 连接掉了就重连）；
 App 必须读 `/health` 里的 `streamFrames`/`streamLastFrameAt`，旧固件则退回
@@ -82,9 +89,9 @@ App 必须读 `/health` 里的 `streamFrames`/`streamLastFrameAt`，旧固件则
 **状态：**已接受，2026-11-24。
 
 动效页需要展示当前并不在灯环上的动效。App 有意不在本地渲染它们：
-`/preview?state=&effect=` 会构造一个单 agent 的合成快照，跑同一个 `renderFrame`，
-返回常规的 72 字节帧。它不碰实时快照，也不碰实体灯环的帧流；App 把左侧预览栏指向该
-URL，直到用户返回实时。
+`/preview?state=&effect=` 会构造一个单 agent 的合成快照，跑同一个渲染器，
+返回常规的 `颗数 × 3` 字节帧。它不碰实时快照，也不碰实体灯环的帧流。ADR-010 之后
+左侧预览栏仍读 `/frame`，服务会把同一份预览镜像到那里。
 
 **取舍：**多了一个 loopback 路由；动效页预览时会多一条取帧循环。换来的是动效预览不会
 和硬件渲染器产生偏差，预览也永远不会改变真实灯环显示的内容。
@@ -109,8 +116,8 @@ v2 有四套互相重叠的颜色系统：主题预设（来源色 + 颜色模�
 `neon` / `sunset` / `mint` / `aurora` / `ember` 是预设渐变，色标沿灯环分布；
 `rainbow` 是漂移的色轮。等待 / 完成 / 报错始终保留各自的 `stateColors` 条目。配色是
 值：选择某个配色不会改写其他字段。主题、`colorMode`、`gradientTo`、`solidColorBy` 和
-`motion.tempo` 已移除，v2 配置按“当时看到的颜色”迁移（见
-[配置与 API](configuration.zh.md#迁移到-v3)）。
+`motion.tempo` 已移除，且不做 v2 → v3 自动迁移：v2 配置按 v3 读取，缺失字段回退默认值
+（见[配置与 API](configuration.zh.md#迁移)）。
 
 App 的灯光分区从五个变成四个。颜色和动效现在共用**状态**分区：一个会话配色选择器，
 只显示渲染器真正会读的颜色块；然后每个状态一行，配它的动效和速度；最后是来源列表。
@@ -119,8 +126,7 @@ App 的灯光分区从五个变成四个。颜色和动效现在共用**状态**
 **取舍：**
 
 - “状态色渐变到指定第二颜色”的外观没有了。预设渐变提供渐变效果；身份配色保持纯色，
-  这正是它们在 6 颗灯珠的弧段上可读的原因。带自定义主题的 v2 渐变会迁移成纯色身份
-  配色。
+  这正是它们在 6 颗灯珠的弧段上可读的原因。
 - 渲染器按灯珠解析会话配色，需要分段索引，所以 `lightFor` 接收
   `(segment, segments)`。在 24 颗灯珠 / 30 fps 下可以忽略。
 - `stateColors` 和 `sources` 仍是 map，但对应的色块只在用到的地方显示：状态配色显示
@@ -130,7 +136,7 @@ App 的灯光分区从五个变成四个。颜色和动效现在共用**状态**
 
 ## ADR-009: 从 manifest 判断 agent 接入，而不是跑 CLI
 
-**状态：**已接受，2026-11-25。
+**状态：**已接受，2026-11-25。部分被取代：当前构建只做探测。
 
 来源页需要说明某个 agent 工具及其 AgentRing 接入是否装好。三个方案：
 
@@ -140,31 +146,35 @@ App 的灯光分区从五个变成四个。颜色和动效现在共用**状态**
 | 读每个工具自己的 manifest（采用） | 便宜、离线、不挑版本；但属于启发式，准确度取决于我们知道哪些文件 |
 | 只看流量推断 | 能证明接入可用，但第一个会话之前什么都显示不出来，也无法解释缺了什么 |
 
-**决定：**在 `macos/Sources/AgentRing/EmbeddedService.swift` 里维护一组文件系统探测，每个 agent 一个，由只
-接受 loopback 的 `GET /sources` 提供。探测会报告是否安装（app bundle / 数据目录 /
-CLI）、接入状态（`installed`、`missing`、`disabled`、`mismatch`、`manual`）、
-`installable`，以及确切的命令。运行中的 DSH profile 从桌面宿主进程参数解析，所以装在
-别的 profile 里的插件会显示为可见的“不匹配”，而不是假的成功。
-
-App 每 10 s 重新读取报告。对 Codex 和 Claude，`installable` 为 true，
-`POST /sources/<id>/install` 会执行 AgentRing 自己的安装脚本；脚本会合并进工具的配置，
-保留别人的 hook，备份原文件，并且可重复执行。只有 `BRIDGE_INSTALLERS` 里的脚本可执行：
-探测给出的展示命令（DSH 的包管理命令）只能复制，所以这个接口永远无法被用来跑任意命令。
+**决定：**在 `macos/Sources/AgentRing/EmbeddedService.swift` 里维护一组文件系统探测，
+每个 agent 一个，由只接受 loopback 的 `GET /sources` 提供。App 每 10 s 重新读取报告。
 活动状态有意不放进响应；页面把 `/sources` 和 `/state` 里的会话合并起来。
 
-**取舍：**被 loader patch 行禁用的 bundle 对探测不可见（只检查 profile 的 bundle
-列表）；外部改动最多滞后一个轮询周期；装好的 hook 仍需工具自己的一次性信任确认才会
-触发。新增一个 agent 需要写探测（如果支持一键接入还要写安装器），而不是只调一次
-`/ingest`；`/ingest` 仍是通用契约，探测只负责解释接入情况。
+原设计让探测报告安装情况、接入状态（`installed`、`missing`、`disabled`、`mismatch`、
+`manual`）、`installable` 和确切命令，并由 `POST /sources/<id>/install` 为 Codex 和
+Claude 执行白名单安装器。当前构建的探测更简单：只返回 `detected`、
+`install.path`，以及 `installed` 或 `missing` 的 bridge（`kind: "hooks"`、`detail`、
+`installable: false`，没有 `command`）。页面仍能渲染 `disabled` / `mismatch` /
+`manual` 和可复制命令，但目前没有探测会产出这些值。`POST /sources/<id>/install`
+返回 `501`；hooks 用 `npm run install:codex` / `install:claude` /
+`install:workbuddy` 安装，DSH 插件用 `dsh plugin`。运行中的 DSH profile 也不再从宿主
+进程参数解析，装在别的 profile 里的插件只会显示为 `missing`。
+
+**取舍：**探测是启发式的，准确度取决于每个探测读哪些文件（例如 WorkBuddy 只读
+`~/.codebuddy/settings.json`，不读 `~/.workbuddy/settings.json`）；外部改动最多滞后
+一个轮询周期；装好的 hook 仍需工具自己的一次性信任确认才会触发。新增一个 agent 需要
+写探测（如果支持一键接入还要写安装器），而不是只调一次 `/ingest`；`/ingest` 仍是
+通用契约，探测只负责解释接入情况。
 
 ## ADR-010: 动效预览带 TTL 镜像到实体灯环
 
 **状态：**已接受，2026-11-25。
 
-只在屏幕上试听动效不够：用户希望挑动效时实体灯环显示同一个合成帧。于是 App 让守护
-进程持有一个临时的预览覆盖：`POST /preview {state, effect, ttlMs}`。覆盖生效期间，
-预览打开时 App 会续 TTL（默认 45 s，心跳 15 s），预览关闭、切分区或窗口消失时清除。
-过期的覆盖会退回实时，所以崩溃的客户端无法把灯环钉住。
+只在屏幕上试听动效不够：用户希望挑动效时实体灯环显示同一个合成帧。于是 App 让本地
+服务持有一个临时的预览覆盖：`POST /preview {state, effect, ttlMs}`。覆盖生效期间，
+`/frame` 和 TCP 帧流都返回合成帧，`DELETE /preview` 恢复实时快照。预览打开时 App 会续
+TTL（默认 45 s，心跳 15 s），预览关闭、切分区或窗口消失时清除。过期的覆盖会退回实时，
+所以崩溃的客户端无法把灯环钉住。
 
 **取舍：**试听期间灯环不再显示实时会话（App 有标注）；任何 loopback 客户端都能改灯环
 显示的内容（本机只有一个用户）；帧源每个 tick 检查一次过期。预览仍走常规渲染器，所以
@@ -189,8 +199,10 @@ App 每 10 s 重新读取报告。对 Codex 和 Claude，`installable` 为 true�
 双方用 mDNS TXT 交换身份，但信任只由配对时下发的 `secret` 校验。未配对灯环主动“敲门”，
 只有开着配对窗口的 Mac 保留连接并在 App 里列出候选，用户选中后才下发 `pair`；已配对
 灯环只连 TXT `id` 等于自己 `pair_host` 的 Mac。Mac 持久化 `rings.json`，支持多环、
-识别、忘记；忘记时先在线 `/unpair`，离线则记 `revoked` 让灯环下次清配对。旧固件 v1
-保持可收帧但不自动认领，App 标“旧灯环”并引导 OTA。完整协议见
+识别、忘记；忘记时先在线 `/unpair`，离线则记 `revoked` 让灯环下次清配对。已知
+`ring_id` 的灯环也可以凭新 secret 重新绑定（rekey）；命中 `revoked` 时下次 hello 会让
+灯环清除配对。0.10.0 之前的固件保持可收帧但不自动认领，服务把它上报为名为“旧灯环”
+的 legacy 条目（带“旧固件”标签）并引导 OTA。完整协议见
 [`pairing.zh.md`](pairing.zh.md)。
 
 **取舍：**团队用户需要一次手工配对；多一台 Mac 就多一次配对；`rings.json` 被整份拷贝

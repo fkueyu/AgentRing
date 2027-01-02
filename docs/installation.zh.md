@@ -3,13 +3,14 @@
 [中文](installation.zh.md) · [English](installation.md)
 
 AgentRing 由三部分组成：macOS App（内含本地服务）、agent 接入、ESP32-C3 灯环。
-没有独立的 Node daemon，也没有 launchd 守护进程。
+没有独立的 Node daemon。仓库还提供可选的 LaunchAgent 安装器（`npm run install:app`），
+只用于直发构建；App Store 版和普通启动都不需要它。
 
 | 组件 | 运行位置 | 作用 |
 |---|---|---|
 | AgentRing.app | Mac | 菜单栏 UI、内嵌 HTTP/TCP 服务、渲染器、设置与预览 |
 | Agent 接入 | Mac | 把 agent 活动上报到 `127.0.0.1:7801` |
-| ESP32-C3 灯环 | 局域网 | 物理 24 灯显示 |
+| ESP32-C3 灯环 | 局域网 | 物理灯珠显示（默认 24 颗） |
 
 日常使用见 [使用说明](usage.zh.md)；配置和 HTTP 参考见 [配置](configuration.zh.md)。
 
@@ -19,10 +20,12 @@ AgentRing 由三部分组成：macOS App（内含本地服务）、agent 接入�
 - Xcode 27 / Swift 6 与 Xcode 命令行工具。
 - Python 3 + Pillow 用于 App 图标（`python3 -m pip install pillow`）。
 - 固件：Arduino IDE 2.x + **esp32 by Espressif 3.x**，或同版本 `arduino-cli`。
-- 硬件：ESP32-C3、24 × WS2812B 灯环、5 V 电源，接线见 [硬件](hardware.zh.md)。
+- 硬件：ESP32-C3、24 × WS2812B 灯环（默认；也支持 1–300 颗的灯环或灯条）、5 V 电源，
+  接线见 [硬件](hardware.zh.md)。
 
-运行 AgentRing 不需要 Node.js 22+；Node 只用于可选的 Codex / Claude hook 安装器
-和 DSH 插件测试。
+运行 AgentRing 不需要 Node.js 22+；Node 只用于开发脚本：Codex / Claude / WorkBuddy
+hook 安装器、`install:app`、`version:sync` / `version:check`、`build:firmware`、
+`tools/ring-ascii.mjs` 和 DSH 插件测试。
 
 ```sh
 git clone <repo-url> AgentRing
@@ -43,7 +46,7 @@ App 是菜单栏工具（`LSUIElement`），没有 Dock 图标。启动时会自
 - HTTP API：`127.0.0.1:7801`（仅 loopback）
 - 原始帧流：`0.0.0.0:7802`（局域网，灯环连接到这里）
 - Bonjour 广播 `_agentring._tcp`，灯环据此找到 Mac
-- 配置/状态持久化和 72 字节帧渲染
+- 配置/状态/配对持久化和帧渲染（每颗灯珠 3 字节）
 
 如果菜单栏图标被隐藏，在 macOS「系统设置 → 菜单栏」和 Thaw / Bartender / Ice
 里允许 AgentRing 显示。设置窗口用 `⌘,` 或菜单栏打开。
@@ -54,7 +57,7 @@ App 是菜单栏工具（`LSUIElement`），没有 Dock 图标。启动时会自
 
 ```sh
 curl -s http://127.0.0.1:7801/health | python3 -m json.tool
-# ok: true、sessions、frames、streamClients、streamFrames
+# ok: true、version、sessions、frames、streamClients、streamFrames、rings
 ```
 
 App 侧边栏应显示 **服务已连接**；**通用** 页显示同样的服务和灯环状态。
@@ -68,7 +71,11 @@ App 侧边栏应显示 **服务已连接**；**通用** 页显示同样的服务
 |---|---|
 | `config.json` | 显示/布局/动效/来源配置（v3） |
 | `state.json` | 上次会话，重启后恢复 |
-| `hook.sh` / `hook.log` | Codex/Claude 安装器写入的共享 hook shim |
+| `rings.json` | 已配对灯环、密钥和吊销列表 |
+| `identity.json` | 这台 Mac 的 `host_id`（UUID v4） |
+| `hook.sh` / `hook.log` | Codex/Claude/WorkBuddy 安装器写入的共享 hook shim 及其日志 |
+
+直接从仓库运行 shim 时，日志写在 `scripts/` 下脚本旁边。
 
 不再有 `daemon.log`。服务日志用 **Console.app** 或从终端启动 App 查看。
 
@@ -146,10 +153,12 @@ curl -sS -X POST 'http://127.0.0.1:7801/ingest?source=myagent' \
   -d '{"event":"thinking","session_id":"demo","cwd":"/tmp/demo","tool":"bash"}'
 ```
 
-`event` 可以是 `session-start`、`turn-start`、`tool-start`、`tool-end`、`waiting`、
-`turn-end`、`error`、`session-end` 或 `control`（心跳）。`source` 使用配置
-`sources` 里已有的键可获得颜色和来源页开关；未知来源使用默认颜色。事件只允许
-loopback，适配器必须和 App 在同一台 Mac。见 [配置](configuration.zh.md#配置分组)。
+`event` 可以是 `session-start`、`turn-start`、`thinking`、`tool-start`、`tool-end`、
+`waiting`、`turn-end`、`error`、`session-end` 或 `control`（心跳）。`tool-start` 可带
+`kind`（`edit` / `write` / `apply_patch` 等）标记为 `editing`；不带时服务按 `tool`
+名称分类。`source` 使用配置 `sources` 里已有的键可获得颜色和来源页开关；未知来源使用
+默认颜色。事件只允许 loopback，适配器必须和 App 在同一台 Mac。见
+[配置](configuration.zh.md#配置分组)。
 
 ## 3. 构建并配网灯环
 
@@ -201,14 +210,17 @@ curl -s http://127.0.0.1:7801/health | python3 -m json.tool
 # streamClients: 1, streamFrames 约 30/s 增长, streamLastFrameFrom = 灯环 IP
 ```
 
-App 的 **通用 → 连接** 卡片显示灯环 IP 和 fps。
+**通用 → 灯环** 里灯环那一行显示 IP 和实时帧率；只有尚未配对任何灯环时，卡片才退化为
+**连接** 行。
 
 ### 配对灯环
 
-固件 0.10.0 起，灯环与 Mac 首次使用需要显式配对一次；v1 旧固件仍能免配接收帧。
+固件 0.10.0 起，灯环与 Mac 首次使用需要显式配对一次；0.10.0 之前的固件不发配对
+hello，仍能免配接收帧。
 
-1. 先升级 Mac 上的 App，再让灯环在线并通过 **通用 → 灯环 → 更新固件** 升到 0.10.0；
-   旧灯环会先以“旧灯环”形式收帧。
+1. 先升级 Mac 上的 App，再让灯环在线，通过 **通用 → 灯环 → 检查并更新固件…**（或
+   **固件更新** 区的 **检查更新**、**更新固件**）升级；升级前旧灯环会以旧条目的形式
+   继续收帧。
 2. **通用 → 灯环 → 配对灯环…** 打开 2 分钟窗口；灯环进入蓝色呼吸并出现在候选列表后
    选中 **配对**，灯环白闪 3 次即成功。
 3. 多台 Mac / 多个灯环各自配对，互不串台。灯环换主人时在 App 里 **忘记此灯环…**，
@@ -220,7 +232,7 @@ Wi-Fi 常见，一开就发现不到）。协议与排错见[灯环配对协议]
 ## 4. 验收
 
 - [ ] `curl /health` 返回 `ok: true`、版本和持续增长的 `streamFrames`。
-- [ ] 侧边栏显示 **服务已连接** 和 **灯环在线**。
+- [ ] 侧边栏显示 **服务已连接** 和 **灯环已连接**。
 - [ ] **通用 → 灯环** 列出已配对灯环；配对后灯环白闪 3 次并开始收帧。
 - [ ] **来源** 页对你使用的 agent 至少有一个「已接入」。
 - [ ] **预览** 页列出会话，灯环显示对应颜色/动效。
@@ -245,19 +257,25 @@ App 构建；更新插件后重启 DSH。跨小版本升级前如自定义颜色
 ## 6. 卸载
 
 ```sh
-node scripts/install-claude-hooks.mjs --uninstall    # 如果装过
-node scripts/install-codex-hooks.mjs --uninstall     # 如果装过
+node scripts/install-claude-hooks.mjs --uninstall     # 如果装过
+node scripts/install-codex-hooks.mjs --uninstall      # 如果装过
+node scripts/install-workbuddy-hooks.mjs --uninstall  # 如果装过
+node scripts/install-app.mjs --uninstall              # 如果装过 launchd 自启动
 rm -rf /Applications/AgentRing.app
-rm -rf ~/.agentring                                  # 配置、状态、hook shim
+rm -rf ~/.agentring                                   # 配置、状态、灯环配对、身份、hook shim
 ```
 
 先退出 App。只有使用了 `~/Library/Application Support/AgentRing/` 时才需要删它。
+hook 安装器只会移除自己在 `~/.codex/hooks.json`、`~/.claude/settings.json`、
+`~/.workbuddy/settings.json` 和 `~/.codebuddy/settings.json` 里的条目；这一步交给
+`--uninstall`，其他 hooks 才能保留下来。
 
 ## 排障
 
 - **App 显示服务离线**：可能有进程占用 7801/7802。用
   `lsof -nP -iTCP:7801 -sTCP:LISTEN` 和 `lsof -nP -iTCP:7802 -sTCP:LISTEN`
-  检查；退出旧 App 或旧 daemon。
+  检查；退出旧 App（或另一个 AgentRing 实例）。菜单里的 **重启服务** 或 **通用** 页的
+  重启链接可以就地重启内嵌服务。
 - **灯环在线但没有会话**：用上面的 curl 测试 `/ingest`，再检查来源适配器。
 - **灯环发现不了**：确认 `dns-sd -B _agentring._tcp local.` 能看到 `AgentRing`；
   允许 App 的本地网络权限；或设置 `AGENTRING_HOST`。

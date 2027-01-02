@@ -11,7 +11,7 @@
 | 主语言 | 简体中文 |
 | 分类 | 开发者工具 |
 | 次要分类 | 工具 |
-| 内容版权 | AgentRing 为原创软件；Codex、Claude、DeepSeek Harness 等产品名称归各自所有者，仅用于说明接入。 |
+| 内容版权 | AgentRing 为原创软件；Codex、Claude、DeepSeek Harness、WorkBuddy 等产品名称归各自所有者，仅用于说明接入。 |
 | 年龄分级 | 4+ |
 | 价格 | 免费 |
 | 版权 | 2026 AINX |
@@ -27,23 +27,23 @@ App Store 的 Name 按完整字符串查重。如果 **AgentRing：AI 状态灯�
 
 ## 描述
 
-AgentRing 把 Mac 上 AI agent 的实时活动，变成一圈 24 颗 LED 的状态灯，以及一个克制、原生的菜单栏 App。
+AgentRing 把 Mac 上 AI agent 的实时活动，变成一圈 WS2812B LED 状态灯（默认 24 颗，可在 1–300 之间调整），以及一个克制、原生的菜单栏 App。
 
-它支持 Codex、DeepSeek Harness 和 Claude Code。等待审批、报错、改文件、执行工具、等模型回复、完成和空闲各有不同的颜色和动效，抬头看一眼灯环就知道谁需要处理，不用来回切窗口。
+它支持 Codex、Claude Code、DeepSeek Harness 和 WorkBuddy。等待审批、报错、改文件、执行工具、等模型回复、完成和空闲各有不同的颜色和动效，抬头看一眼灯环就知道谁需要处理，不用来回切窗口。
 
 功能
 
 • 实时状态灯环——一眼看到哪个 agent 需要关注。
-• 一帧到底——App 预览和物理灯环收到同一份 72 字节帧。
+• 一帧到底——App 预览和物理灯环收到同一份帧，每颗灯 3 字节（默认 24 颗时为 72 字节）。
 • 灯光工作室——亮度、gamma、功耗保护、夜间模式、待机、布局和每状态动效，全部带实时预览。
 • 演示模式——没有 agent 或灯环时，用 3 个合成会话展示完整界面。
 • 本地优先——无账号、无云、无统计、无广告。
-• 固件更新——兼容的 ESP32-C3 灯环可通过 Wi-Fi 更新，更新前校验镜像。
+• 固件更新——兼容的 ESP32-C3 灯环可检查官网新镜像并通过 Wi-Fi 更新，带 SHA-256 校验和字节级进度。
 • 中英双语——随时在中英文之间切换。
 
 硬件
 
-AgentRing 为开源 ESP32-C3 + 24 颗 WS2812B 灯环设计。硬件不是 App 内购买项；没有硬件也可以用演示模式体验。Agent 接入和物理灯环都在 App Store 沙盒之外配置，App 内提供接入指南链接。
+AgentRing 为开源 ESP32-C3 驱动 WS2812B 灯环或灯带设计（默认 24 颗，1–300 可调）。硬件不是 App 内购买项；没有硬件也可以用演示模式体验。Agent 接入和物理灯环都在 App Store 沙盒之外配置，App 内提供接入指南链接。
 
 隐私
 
@@ -55,9 +55,9 @@ AgentRing 为开源 ESP32-C3 + 24 颗 WS2812B 灯环设计。硬件不是 App �
 
 AI agent,状态灯,菜单栏,LED 灯环,ESP32,开发者工具,Codex,Claude,DeepSeek,固件
 
-## 0.10.0 新内容
+## 0.10.5 新内容
 
-AgentRing 0.10.0 支持灯环配对与多灯环：在通用 → 灯环 → 配对灯环… 里配对一次，灯环之后只连接这台 Mac，同一 Wi-Fi 下的多台 Mac、多个灯环不再串台。通用页可查看灯环列表，并进行识别、重命名、修改灯珠、更新固件和忘记灯环。灯环固件 0.10.0 起采用配对，旧固件仍可免配收帧。本版还修复了帧流半开连接和灯环失去 Wi-Fi 后的重连问题。
+AgentRing 0.10.5 在通用页新增独立的固件更新区：先对比官网版本与灯环固件，再通过 Wi-Fi 更新，下载、SHA-256 校验、写入和重启全程显示字节级进度；只有灯环回报的版本与发布版本一致才算更新完成。WorkBuddy 成为与 Codex、Claude Code、DeepSeek Harness 并列的一等来源；菜单栏图标改回原生图标，尺寸与其他菜单栏项目一致；App 日志写入 ~/Library/Logs/AgentRing.log。配对与重连也更稳：同一批次的灯环不再撞 id，换了 id 回来的灯环保留原名，未知配对会自动解除，灯环先试缓存的 Mac 地址并按 1 s → 2 s → 4 s → 5 s 退避，连续失败两分钟才回退到配网门户。固件 0.10.0 及以上的灯环需要配对；更旧的固件仍可免配收帧。
 
 ## 审核备注
 
@@ -69,7 +69,7 @@ AgentRing 是一个用于可选开源 ESP32-C3 LED 灯环的菜单栏 App。不�
 3. 开启演示模式。预览页会出现 3 个合成会话，灯光页显示实时灯环预览，菜单栏同步更新。
 
 App Sandbox entitlement 说明：com.apple.security.network.server 是必需且正在使用的。
-• 接收灯环的 TCP 7802 连接。ESP32-C3 灯环是本 App 驱动的硬件，配网后通过 Bonjour（_agentring._tcp）找到这台 Mac，主动连接 App，并持续读取 App 渲染的 72 字节灯环帧（约 30 fps）。帧流是纯入站的——App 不会主动连接灯环取帧——因此必须有 server entitlement 才能建立监听；没有它灯环收不到任何帧。（App→灯环 的连接只有可选的固件上传和几何修改，都发往灯环 HTTP 8080，属于出站，使用 network.client。）
+• 接收灯环的 TCP 7802 连接。ESP32-C3 灯环是本 App 驱动的硬件，配网后通过 Bonjour（_agentring._tcp）找到这台 Mac，主动连接 App，并持续读取 App 渲染的灯环帧——默认 24 颗时 72 字节，每颗 3 字节，最多 300 颗（约 30 fps）。帧流是纯入站的——App 不会主动连接灯环取帧——因此必须有 server entitlement 才能建立监听；没有它灯环收不到任何帧。（App→灯环 的连接只有可选的固件上传、修改灯珠、识别和忘记，都发往灯环 HTTP 8080，属于出站，使用 network.client。）
 • 接收 127.0.0.1:7801 的 HTTP 连接。内嵌服务由 App 自己的界面轮询（GET /state、/health、/frame 驱动预览、菜单栏与诊断），也由用户自行安装的 CLI hooks 与本地适配器 POST /ingest 上报 agent 状态。监听显式绑定 127.0.0.1，并拒绝任何非 loopback 请求。
 提交的 Info.plist 也已声明 NSLocalNetworkUsageDescription 与 NSBonjourServices（_agentring._tcp），正是为这条连接服务。
 
@@ -85,7 +85,7 @@ App 不向互联网提供任何内容。唯一对局域网开放的监听是只�
 
 App 不包含任何串口/USB 刷写代码，也没有声明 USB entitlement。固件更新只走 Wi-Fi OTA；空白板与救砖由官网网页刷写器（https://ainx.ink/agentring/flash/）处理。
 
-Codex、DeepSeek Harness、Claude Code 的接入由用户在 App Store 沙盒之外安装。来源页只提供接入指南链接，不修改这些工具的配置文件。App 不收集用户数据。
+Codex、Claude Code、DeepSeek Harness、WorkBuddy 的接入由用户在 App Store 沙盒之外安装。来源页只提供接入指南链接，不修改这些工具的配置文件。App 不收集用户数据。
 
 ## App 隐私
 

@@ -31,7 +31,7 @@
 | 接线 | DIN → **GPIO10**；灯珠独立 5 V 供电、共地；330 Ω 串阻，建议 3.3 → 5 V 电平转换 |
 | 供电 | 每颗全白约 60 mA：24 颗约 1.44 A，60 颗约 3.6 A |
 | 外壳 | V5 3D 打印外壳：[hardware/enclosure/v5](hardware/enclosure/v5/) |
-| 固件 | 0.10.0+（配对需要；旧固件仍可免配收帧）；首次刷写用网页刷写器，之后 App 内 Wi-Fi OTA |
+| 固件 | 0.10.0+（配对需要；当前 0.10.5；旧固件仍可免配收帧）；首次刷写用网页刷写器，之后 App 内 Wi-Fi OTA |
 
 没有预刷好的控制器也可以自己搭：任意带原生 USB 的 ESP32-C3 板 + 一条 WS2812B
 灯环/灯条即可。灯环/灯条与 Mac 需要在同一个 2.4 GHz 网络。
@@ -43,8 +43,10 @@
 2. **配网**：上电后连接 `AgentRing-<ring_id>` 热点，打开 `http://192.168.4.1/`，选择
    2.4 GHz Wi-Fi，并确认灯的形态（灯环/灯条）与灯珠数。
 3. **安装 App**：从 Mac App Store 安装并打开，菜单栏出现图标；灯环会自动发现。首次使用在 **通用 → 灯环 → 配对灯环…** 完成一次配对（多台 Mac / 多个灯环各连各的）。
-4. **接入 agent**：在 **来源** 页按提示安装 DeepSeek Harness 插件，或 Codex / Claude Code
-   的 hooks。接入文件在 App 沙盒之外，App 只提供检测与指南，不修改你的配置。
+4. **接入 agent**：**来源** 页只展示检测到的接入状态；接入文件在 App 沙盒之外，用仓库命令
+   安装——DSH 插件执行 `dsh plugin --profile desktop add "$PWD/packages/dsh-plugin"`，
+   Codex / Claude Code / WorkBuddy 分别执行 `npm run install:codex` /
+   `install:claude` / `install:workbuddy`。App 不会修改你的配置。
 5. **调灯**：**灯光** 页调亮度、配色、动效与待机；**预览** 页显示的就是灯环收到的同一帧。
 6. **升级固件**：**通用 → 灯环 → 固件更新**，先点 **检查更新**，再点 **更新固件**（显示下载与写入进度）。更新写入备用分区，保留 Wi-Fi 与几何配置。
 
@@ -64,11 +66,13 @@
 ```text
 macos/AgentRingCore/      Swift 状态机、配置、几何与帧渲染
 macos/Sources/AgentRing/  SwiftUI App 与内嵌 HTTP/TCP 服务
+macos/AppStore/           App Store 截图与元数据
 packages/dsh-plugin/      DeepSeek Harness 插件
 firmware/esp32/           ESP32-C3 固件
 hardware/enclosure/v5/    V5 3D 打印外壳
-scripts/                  hook shim 与安装器
-docs/                     安装、使用、架构、配置、硬件、开发
+scripts/                  hook shim、hook 安装器与构建/发布脚本
+tools/                    本地调试工具（ASCII 灯环、PNG 渲染）
+docs/                     安装、使用、配对、架构、配置、决策、硬件、开发
 ```
 
 开发与构建（需要 Xcode 27 / Swift 6）：

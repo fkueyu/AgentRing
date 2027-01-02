@@ -1,7 +1,15 @@
 # App Store 素材
 
+[中文](README.zh.md) · [English](README.md)
+
 这里放 AgentRing 的 Mac App Store 截图和本地化元数据。截图是 2560 × 1600 PNG，
 每种语言三页：预览、灯光、通用。截图取自 App，并开启了演示模式；App Store 构建的界面一致。
+来源页不在截图里：该页只展示本地检测结果、各来源的开关和颜色，以及 App Store 版接入说明
+链接，不会修改任何 agent 的配置文件。
+
+仓库里现有的截图截自 0.9.2，通用页还是配对之前的布局。上传前请用 0.10.5 构建重新截图
+（开启演示模式，`AGENTRING_TAB=preview`、`options` 或 `general`）：现在的通用页包含灯环卡
+（灯环列表、配对灯环…、固件更新区）、偏好卡和版本页脚。
 
 完整可复制版本（含分类、年龄分级、隐私、出口合规和审核联系人）在
 [`listing/zh-Hans/listing.md`](listing/zh-Hans/listing.md)。下面的文本文件是同一份
@@ -14,7 +22,7 @@
 - `support_url.txt`、`marketing_url.txt`、`privacy_url.txt`
 - `release_notes.txt`、`review_notes.txt`
 
-App 版本：**0.10.0**。
+App 版本：**0.10.5**。
 
 上传前：
 

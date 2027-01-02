@@ -1,10 +1,20 @@
 # App Store assets
 
+[中文](README.zh.md) · [English](README.md)
+
 This folder contains the Mac App Store screenshots and localized metadata for
 AgentRing. Screenshots are 2560 × 1600 PNGs; each language has three pages:
-Preview, Lighting and General. They were captured from the app with Demo mode enabled
-(the App Store target renders the same interface). Sources is not shown because the sandboxed build only links
-to the external agent setup guide.
+Preview, Lighting and General. They were captured from the app with Demo mode
+enabled (the App Store target renders the same interface). Sources is not among
+them: the page shows the local detection probe, per-source toggles and colours,
+and a link to the App Store setup guide, and it never edits an agent's
+configuration files.
+
+The checked-in screenshots were captured from 0.9.2 and still show the
+pre-pairing General page. Recapture them from the 0.10.5 build (Demo mode on,
+`AGENTRING_TAB=preview`, `options` or `general`) before uploading: the current
+General page has the Ring card (ring list, Pair a ring…, firmware update
+section), the Preferences card and the version footer.
 
 The full copy/paste listing, including category, age rating, privacy, export
 compliance and review contact, is in
@@ -18,7 +28,7 @@ Metadata files use App Store Connect's field names:
 - `support_url.txt`, `marketing_url.txt`, `privacy_url.txt`
 - `release_notes.txt`, `review_notes.txt`
 
-App version: **0.10.0**.
+App version: **0.10.5**.
 
 Before uploading:
 

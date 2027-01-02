@@ -3,14 +3,15 @@
 [中文](installation.zh.md) · [English](installation.md)
 
 AgentRing has three moving parts: the macOS app (which hosts the local service),
-the agent integrations, and the ESP32-C3 ring. There is no separate Node daemon
-and no launchd helper.
+the agent integrations, and the ESP32-C3 ring. There is no separate Node daemon.
+The repo also ships an optional LaunchAgent installer (`npm run install:app`) for
+the direct-download build; the App Store build and a normal launch do not need it.
 
 | Component | Runs on | Purpose |
 |---|---|---|
 | AgentRing.app | Mac | Menu-bar UI, embedded HTTP/TCP service, renderer, settings and preview |
 | Agent integrations | Mac | Report agent activity to `127.0.0.1:7801` |
-| ESP32-C3 ring | LAN | The physical 24-LED display |
+| ESP32-C3 ring | LAN | The physical LED display (default 24 LEDs) |
 
 For daily use see [Using AgentRing](usage.md); for the config and HTTP reference
 see [Configuration](configuration.md).
@@ -22,11 +23,13 @@ see [Configuration](configuration.md).
 - Python 3 with Pillow for the app icon (`python3 -m pip install pillow`).
 - For firmware: Arduino IDE 2.x with **esp32 by Espressif 3.x**, or an
   `arduino-cli` with the same core.
-- Hardware: ESP32-C3 board, 24 × WS2812B ring, 5 V supply, wiring as described in
-  [Hardware](hardware.md).
+- Hardware: ESP32-C3 board, 24 × WS2812B ring (default; 1–300 LEDs as a ring or
+  strip are supported), 5 V supply, wiring as described in [Hardware](hardware.md).
 
-Node.js 22+ is **not** required to run AgentRing. It is only used by the optional
-Codex / Claude hook installers and the DSH plugin tests.
+Node.js 22+ is **not** required to run AgentRing. It is only used by the
+developer scripts: the Codex / Claude / WorkBuddy hook installers, `install:app`,
+`version:sync` / `version:check`, `build:firmware`, `tools/ring-ascii.mjs` and the
+DSH plugin tests.
 
 ```sh
 git clone <repo-url> AgentRing
@@ -48,7 +51,7 @@ the embedded service on launch:
 - HTTP API on `127.0.0.1:7801` (loopback only)
 - raw frame stream on `0.0.0.0:7802` (LAN; the ring connects here)
 - Bonjour advertisement `_agentring._tcp` so the ring can find the Mac
-- config/state persistence and the 72-byte frame renderer
+- config/state/pairing persistence and the frame renderer (3 bytes per LED)
 
 If the menu-bar icon is hidden, allow AgentRing in macOS **System Settings → Menu
 Bar** and in menu-bar managers such as Thaw, Bartender or Ice. The settings
@@ -61,7 +64,7 @@ Verify the service:
 
 ```sh
 curl -s http://127.0.0.1:7801/health | python3 -m json.tool
-# ok: true, sessions, frames, streamClients, streamFrames
+# ok: true, version, sessions, frames, streamClients, streamFrames, rings
 ```
 
 The app's sidebar should show **Service connected**; **General** shows the same
@@ -76,7 +79,12 @@ location), otherwise `~/Library/Application Support/AgentRing/`:
 |---|---|
 | `config.json` | Display/layout/motion/source configuration (v3) |
 | `state.json` | Last sessions, restored after a restart |
-| `hook.sh` / `hook.log` | Shared hook shim installed by the Codex/Claude installers |
+| `rings.json` | Paired rings, their secrets and the revoke list |
+| `identity.json` | This Mac's `host_id` (UUID v4) |
+| `hook.sh` / `hook.log` | Shared hook shim installed by the Codex/Claude/WorkBuddy installers, and its log |
+
+When the shim is run straight from the checkout it writes `hook.log` next to the
+script in `scripts/` instead.
 
 There is no `daemon.log` anymore. Use **Console.app** or the app's terminal
 output for service logs.
@@ -163,12 +171,14 @@ curl -sS -X POST 'http://127.0.0.1:7801/ingest?source=myagent' \
   -d '{"event":"thinking","session_id":"demo","cwd":"/tmp/demo","tool":"bash"}'
 ```
 
-`event` is one of `session-start`, `turn-start`, `tool-start`, `tool-end`,
-`waiting`, `turn-end`, `error`, `session-end` or `control` (liveness). Use a
-`source` that already exists under `sources` in the config to get its colour and
-a switch on the Sources page; an unknown source still renders with the default
-colour. Events are loopback-only, so the adapter must run on the same Mac. See
-[Configuration](configuration.md#configuration-groups).
+`event` is one of `session-start`, `turn-start`, `thinking`, `tool-start`,
+`tool-end`, `waiting`, `turn-end`, `error`, `session-end` or `control` (liveness).
+For `tool-start`, an optional `kind` (`edit` / `write` / `apply_patch` etc.) marks
+the session as `editing`; when it is omitted the service classifies the `tool`
+name. Use a `source` that already exists under `sources` in the config to get its
+colour and a switch on the Sources page; an unknown source still renders with the
+default colour. Events are loopback-only, so the adapter must run on the same
+Mac. See [Configuration](configuration.md#configuration-groups).
 
 ## 3. Build and provision the ring
 
@@ -226,16 +236,20 @@ curl -s http://127.0.0.1:7801/health | python3 -m json.tool
 # streamClients: 1, streamFrames grows ~30/s, streamLastFrameFrom = ring IP
 ```
 
-The app's **General → Connection** card shows the ring IP and fps.
+The ring's row in **General → Ring** shows its IP and the live stream fps; the
+card falls back to a **Connection** row only when no ring is paired yet.
 
 ### Pairing the ring
 
-From firmware 0.10.0 on, a ring is paired with a Mac explicitly once; old v1
-firmware still receives frames without pairing.
+From firmware 0.10.0 on, a ring is paired with a Mac explicitly once; firmware
+older than 0.10.0 sends no pairing hello and still receives frames without
+pairing.
 
-1. Update the app on the Mac first, then bring the ring online and update it to
-   0.10.0 through **General → Ring → Update firmware**; an old ring keeps
-   receiving frames as a “Legacy ring” in the meantime.
+1. Update the app on the Mac first, then bring the ring online and update it
+   through **General → Ring → Check & update firmware…** (or the **Firmware
+   update** section: **Check for updates**, then **Update firmware**). Until it
+   is updated, an old ring keeps receiving frames and is shown as a legacy
+   entry.
 2. Open **General → Ring → Pair a ring…** for a two-minute window; the ring
    breathes blue and appears as a candidate. Pick it and click **Pair**; the ring
    blinks white three times when done.
@@ -251,7 +265,7 @@ on, discovery fails). Protocol and troubleshooting:
 ## 4. Verification checklist
 
 - [ ] `curl /health` reports `ok: true`, a version and a growing `streamFrames`.
-- [ ] The sidebar shows **Service connected** and **Ring online**.
+- [ ] The sidebar shows **Service connected** and **Ring connected**.
 - [ ] **General → Ring** lists the paired ring; after pairing the ring blinks white three times and starts receiving frames.
 - [ ] **Sources** shows at least one **Wired** for the agents you use.
 - [ ] **Preview** lists sessions and the ring shows their colours/motion.
@@ -277,20 +291,26 @@ a cross-minor upgrade if you have custom colours.
 ## 6. Uninstall
 
 ```sh
-node scripts/install-claude-hooks.mjs --uninstall    # if installed
-node scripts/install-codex-hooks.mjs --uninstall     # if installed
+node scripts/install-claude-hooks.mjs --uninstall     # if installed
+node scripts/install-codex-hooks.mjs --uninstall      # if installed
+node scripts/install-workbuddy-hooks.mjs --uninstall  # if installed
+node scripts/install-app.mjs --uninstall              # if launchd autostart was installed
 rm -rf /Applications/AgentRing.app
-rm -rf ~/.agentring                                  # config, state, hook shim
+rm -rf ~/.agentring                                   # config, state, rings, identity, hook shim
 ```
 
 Quit the app first. Removing `~/Library/Application Support/AgentRing/` is only
-needed if that path was used instead of `~/.agentring/`.
+needed if that path was used instead of `~/.agentring/`. The hook installers only
+remove their own entries from `~/.codex/hooks.json`, `~/.claude/settings.json`,
+`~/.workbuddy/settings.json` and `~/.codebuddy/settings.json`; leave that step to
+`--uninstall` so other hooks survive.
 
 ## Troubleshooting
 
 - **Service offline in the app**: another process may hold 7801/7802. Check with
   `lsof -nP -iTCP:7801 -sTCP:LISTEN` and `lsof -nP -iTCP:7802 -sTCP:LISTEN`;
-  quit the other app or the old daemon.
+  quit the other app (or a second AgentRing instance). **Restart service** in the
+  menu or **General** restarts the embedded service in place.
 - **Ring online but no sessions**: test `/ingest` with the curl above, then check
   the source adapter. The service is local to the app process.
 - **Ring not discovered**: confirm `dns-sd -B _agentring._tcp local.` sees

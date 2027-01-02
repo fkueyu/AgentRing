@@ -108,9 +108,9 @@ the secret check.
 ```
 
 - `rings` are authorized rings; `revoked` holds ids removed in the app while the
-  ring was offline, kept for 7 days.
+  ring was offline, kept for 7 days and dropped on the next write once expired.
 - `secret` is 16 bytes from the system CSPRNG (`SystemRandomNumberGenerator`),
-  written with an atomic replace (temp file + rename).
+  written with an atomic replace (`Data.write(options: .atomic)`).
 
 ## 4. TCP frame stream handshake (7802, `_agentring._tcp`)
 
@@ -148,45 +148,70 @@ ring reconnects through the "paired" flow.
 
 For every v2 hello:
 
-1. `state=paired`: look up `rings`. Present with a matching secret → send `ok`,
-   mark ready, and stream frames using the hello's `pixels/shape`. Present with
-   a mismatched secret → send `revoke` then close. Absent → check `revoked`;
-   a hit sends `revoke`, otherwise `reject` then close.
+1. `state=paired`:
+   - a revoked id (`revoked` list) → `revoke` then close;
+   - look up `rings` by id; if absent, look up by `secret` (rekey) and move the
+     record to the new id, keeping its name and paired date;
+   - a hit with a matching secret → send `ok`, mark ready, and stream frames
+     using the hello's `pixels/shape`;
+   - a hit with a mismatched secret → `revoke` then close;
+   - no record and no secret match → `revoke` then close (not `reject`), so the
+     ring clears its stale pairing instead of retrying forever.
 2. `state=unpaired`: if the pairing window is open → register a candidate
    (id/ip/pixels/shape/connection), send `wait`, keep the connection; if the
    window is closed → `reject` then close.
 3. `state=probe`: if `rings` contains this id → send `ok` and close immediately
    (a probe; no frames); otherwise `reject` then close. This is only the fallback
    for rings that cannot read the Mac's TXT record.
-4. v1 hello: treat it as a legacy client, stream frames using the hello's
-   `pixels`, show it as a `legacy=true` entry in health, **send no text**, and do
+4. A line that is not a parsable v2 hello but starts with `AGENTRING hello 2` or
+   contains `state=` → `reject` then close (never mistake it for legacy).
+5. Any other unparsable hello line, or no hello within 1 s → treat the client as
+   a legacy client (`pixels` from the line if present, otherwise 24/ring), stream
+   frames, show it as a `legacy=true` entry in health, **send no text**, and do
    not write it to `rings`.
 
 ### 4.4 Ring behavior
 
-- Paired: call `MDNS.queryService("agentring","tcp")`, connect to the instance
-  whose TXT `id == pair_host`, send a `state=paired` hello, read one reply line:
-  `ok` → enter the frame loop; `reject/revoke` are handled per §7. If no TXT
-  record can be read, fall back to probe (at most once every 10 s).
+- Paired: first try the cached target — connect to the last known IP, send a
+  `state=probe` hello, expect `ok`, then reconnect with a `state=paired` hello
+  (a fast path that avoids mDNS when the AP filters multicast). If that fails,
+  call `MDNS.queryService("agentring","tcp")`, connect to the instance whose TXT
+  `id == pair_host`, send a `state=paired` hello, read one reply line: `ok` →
+  enter the frame loop; `revoke`/`revoked` → clear the pairing; `reject` or no
+  reply → retry with backoff. The `probe` hello is only used when no TXT record
+  can be read at all, at most once every 10 s.
 - Unpaired: scan candidate Macs in the same subnet every 5 s (at most 8, one at
   a time, 1.5 s connect timeout), send a `state=unpaired` hello, read one line:
   - `wait` → keep the connection, wait for `pair`/`reject` or a 200 s timeout;
   - `pair host=… secret=…` → save to NVS, reply `AGENTRING paired`, blink white
     three times, close, and restart the "paired" flow;
   - `reject` → move on to the next candidate.
-- Once connected, only 5 consecutive frame-read failures trigger re-discovery
-  (same threshold as before).
+- Discovery retry backoff: 1 s, 2 s, 4 s, then 5 s cap
+  (`AGENTRING_DISCOVER_RETRY_MS`).
+- Once connected, 3 consecutive frame-read failures (`OFFLINE_AFTER_FAILURES`)
+  drop the socket and trigger re-discovery. A frame older than 1.5 s
+  (`APP_LINK_FRESH_MS`) starts the link-lost comet; 30 s without a fresh frame
+  (`APP_DISCONNECT_LED_MS`) turns the LEDs off until the stream returns. After a
+  successful pairing the ring stays dark for a 5 s grace period
+  (`AGENTRING_PAIR_GRACE_MS`) while it reconnects.
 
 ### 4.5 Timing
 
 | constant | value |
 |---|---|
-| Mac waits for hello | 1000 ms |
+| Mac waits for hello | 1000 ms (then treated as a legacy client) |
 | Mac waits for the `paired` confirmation | 8000 ms |
 | Mac keeps a candidate | 180 s |
 | pairing window | 120 s default, 30–600 s allowed |
+| ring waits for a hello reply | 2500 ms (`AGENTRING_HELLO_REPLY_TIMEOUT_MS`) |
+| ring connect timeout | 1500 ms per candidate |
 | ring knock interval | 5000 ms |
-| ring waits for `pair`/`reject` | 200 s |
+| ring waits for `pair`/`reject` | 200 000 ms (`AGENTRING_PAIR_WAIT_TIMEOUT_MS`) |
+| ring re-discovery backoff | 1 s → 2 s → 4 s → 5 s cap |
+| ring probe fallback | at most once every 10 s, only when no TXT is visible |
+| ring frame-read failure threshold | 3 consecutive failures |
+| link-loss animation delay | 1500 ms without a fresh frame; LEDs off after 30 s |
+| post-pair reconnect grace | 5000 ms |
 
 ## 5. Multiple rings and geometry
 
@@ -202,19 +227,21 @@ For every v2 hello:
 
 ## 6. Legacy firmware
 
-- v1 rings can still connect and receive frames (a single-ring user does not go
-  dark after updating the app); the Mac sends no text, does not register them as
-  paired, and reports `legacy=true` in `/health`.
-- The app shows a legacy connection as "Legacy ring (firmware v1)" and guides the
-  user through OTA; after updating, the ring must be paired once.
-- `AGENTRING_OTA_TOKEN` (the old constant token) stays valid for migration OTA;
-  P2 tightens it to a per-ring token.
+- Rings on firmware older than 0.10.0 send no v2 hello; they can still connect
+  and receive frames (a single-ring user does not go dark after updating the
+  app). The Mac sends no text, does not register them as paired, and reports a
+  `legacy=true` entry in `/health` named “Legacy ring”.
+- The app shows that entry with an “Old firmware” tag and guides the user
+  through OTA; after updating, the ring must be paired once.
+- `AGENTRING_OTA_TOKEN` is still the single global constant
+  (`agentring-ota-2026`) for OTA, identify, unpair and geometry; P2 tightens it
+  to a per-ring token.
 
 ## 7. Failures and edges
 
 | situation | behavior |
 |---|---|
-| Ring cannot find the `pair_host` TXT record | retry every 5 s; probe fallback; offline animation after 30 s |
+| Ring cannot find the `pair_host` TXT record | retry with 1→2→4→5 s backoff; probe fallback when no TXT is visible (≤ once per 10 s); link-lost comet after 1.5 s without a fresh frame, LEDs off after 30 s |
 | Ring removed in the app while offline | Mac records `revoked` (7 days); on the next connection the ring receives `revoke`, clears its pairing and becomes unpaired |
 | Secret mismatch (`rings.json` copied/restored) | Mac replies `revoke`; the ring clears its pairing and must pair again |
 | Two Macs restored from one backup share a `host_id` | the ring connects to whichever answers first; the docs say to "forget + pair again" to fix it |
@@ -225,10 +252,13 @@ For every v2 hello:
 
 ## 8. Reset and unpair
 
-- **Forget a ring in the app**: the Mac first calls the ring's `POST /unpair`
-  (token); on success the ring clears NVS and restarts. On failure the Mac
-  removes the record and writes `revoked`; the ring clears itself the next time
-  it connects and receives `revoke`.
+- **Forget a ring in the app**: the Mac calls the ring's `POST /unpair` (token)
+  with a 10 s timeout. Because the ring reboots immediately after answering, that
+  response is often lost; the Mac then asks `GET /pair` (a few retries) whether
+  the ring still holds a pairing. If the ring is reachable — either way — the
+  record is removed and the reply reports `ringReachable: true`. Otherwise the
+  record is removed and `revoked` is written; the ring clears itself the next
+  time it connects and receives `revoke`.
 - **Offline reset (new owner/new Mac)**: cut power and plug back in three times
   within 10 seconds. Implementation: on boot, NVS `boot_count += 1`; if ≥ 3 →
   clear the pairing, `boot_count = 0`, restart; otherwise a 10 s timer clears
@@ -243,27 +273,31 @@ For every v2 hello:
 
 | method and path | meaning |
 |---|---|
-| `GET /pair` | `{"id":"65123456","host":"<pair_host>","paired":true,"fw":"0.10.0"}` |
+| `GET /pair` | `{"id":"65123456","host":"<pair_host>","paired":true,"fw":"0.10.5"}` |
 | `POST /identify` | blink five times (about 3 s), reply `{"ok":true}` |
 | `POST /unpair` | clear the pairing, reply `{"ok":true}`, restart after 1 s |
 
 The existing `GET /version`, `GET /geometry`, `POST /geometry` and `POST /ota`
-behave as before.
+behave as before. `POST /geometry`, `POST /ota`, `POST /identify` and
+`POST /unpair` all require the `X-AgentRing-Token` header; `GET /version`,
+`GET /pair` and `GET /geometry` are read-only and unauthenticated on the LAN.
 
 ## 10. macOS loopback HTTP (7801, loopback only)
 
 | method and path | meaning |
 |---|---|
-| `GET /health` | adds `hostId`, `hostName`, `pairing:{open,until}`, `rings[]`; old fields kept |
-| `GET /rings` | `{"rings":[…]}` |
-| `POST /pairing/open` | body `{"seconds":120}`, opens the window, replies `{open,until}` |
+| `GET /health` | adds `hostId`, `hostName`, `pairing:{open,until,candidates[]}`, `rings[]`; old fields kept |
+| `GET /rings` | `{"rings":[…],"hostId":"<host_id>"}` |
+| `GET /pairing` | `{"open":bool,"until":…,"candidates":[…]}` |
+| `POST /pairing/open` | body `{"seconds":120}`, opens the window (clamped 30–600, default 120), replies the full pairing payload |
 | `POST /pairing/close` | closes the window; every candidate is `reject`ed and closed |
-| `POST /pairing/accept` | body `{"id","name"}`, sends `pair`, waits for `paired`, persists, replies `{"ok":true,"ring":{…}}` |
-| `POST /rings/unpair` | body `{"id"}`, see §8 |
-| `POST /rings/rename` | body `{"id","name"}` |
-| `POST /rings/identify` | body `{"id"}`; calls the ring's `POST /identify` to blink five times |
+| `POST /pairing/accept` | body `{"id","name"}`, sends `pair`, waits for `paired`, persists, replies `{"ok":true,"ring":{…}}`; failures reply `{"ok":false,"error":…}` (400) or 503 when the service is not running |
+| `POST /rings/unpair` | body `{"id"}`, see §8; replies `{"ok":true,"removed":…,"ringReachable":bool}` |
+| `POST /rings/rename` | body `{"id","name"}`; replies `{"ok":true,"ring":{id,name,pixels,shape}}` |
+| `POST /rings/identify` | body `{"id"}`; calls the ring's `POST /identify` to blink five times; replies `{"ok":true}` or 400 |
 
 `rings[]` items: `{id,name,pixels,shape,connected,ip,lastFrameAt,lastSeen,legacy}`.
+`pairing.candidates[]` items: `{id,pixels,shape,ip,firmware,connectedAt}`.
 `connected` = a ready client exists right now; `ip` is the most recent connection
 address.
 
@@ -273,7 +307,7 @@ address.
 |---|---|---|
 | 1 | Unpaired ring + app pairing window | the candidate appears in the window; after choosing it the ring blinks white three times, the record appears in `rings[]`, and frames start |
 | 2 | Two Macs and two rings on one LAN | each Mac drives its own ring; swapping does not cross |
-| 3 | Old v1 ring | receives frames; shown as "Legacy ring (firmware v1)"; never auto-claimed |
+| 3 | Old firmware (before 0.10.0) | receives frames; listed as “Legacy ring” with an “Old firmware” tag; never auto-claimed |
 | 4 | Forget an online ring in the app | the ring clears its pairing and becomes unpaired; the record is removed |
 | 5 | Forget an offline ring in the app | the record is removed; the ring receives `revoke` on its next connection and becomes unpaired |
 | 6 | Three power cycles within 10 s | a paired ring clears its pairing and becomes unpaired |
@@ -292,6 +326,7 @@ temporary data directory, `--verbose` prints detailed logs.
 
 - Per-ring OTA/geometry token (currently one global constant; P2 derives it from
   the pairing secret).
-- `revoked` expiry cleanup and UI hints.
+- `revoked` expiry cleanup runs on the next `rings.json` write; the UI does not
+  yet explain why a ring was revoked.
 - Team visibility (whether colleagues may see "this ring is online/busy") is a
   product decision; off by default.
